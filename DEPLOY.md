@@ -21,7 +21,7 @@ Pastikan lingkungan hosting Anda memenuhi kriteria berikut:
 2. Buat user database baru dan berikan hak akses penuh (**ALL PRIVILEGES**) ke database tersebut.
 3. Impor **1 file skema bersih** berikut melalui phpMyAdmin:
    - **`database/zenta_clean_schema.sql`**
-   > File ini sudah berisi seluruh struktur tabel terbaru (termasuk modul Event Ticketing, 3-Mode Payment, Presensi Tiket, Toko, Keuangan, serta data awal `dashboard_features`), sehingga Anda tidak perlu mengimpor file migrasi satu per satu.
+   > File ini sudah berisi seluruh struktur tabel terbaru (termasuk modul Event Ticketing, 3-Mode Payment, Presensi Tiket, Toko, Keuangan), data awal `dashboard_features`, 1 organisasi default, serta **1 akun Super Admin default** (`admin@zenta.local` / password: `admin123` — segera ganti setelah login pertama).
 
 ---
 

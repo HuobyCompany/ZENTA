@@ -1427,3 +1427,12 @@ INSERT IGNORE INTO `dashboard_features` (`feature_key`, `label`) VALUES
 ('struktur', 'Struktur Organisasi'),
 ('admin_users', 'Kelola Admin & Akses'),
 ('verifikasi_profil', 'Verifikasi Data Anggota');
+
+-- ============================================================
+-- SEED DATA DEFAULT: ORGANISASI & 1 AKUN SUPER ADMIN (ZENTA)
+-- ============================================================
+INSERT IGNORE INTO `organizations` (`id`, `name`, `short_name`, `slug`, `description`, `features`, `home_sections`, `status`) VALUES
+(1, 'ZENTA Organization', 'ZENTA', 'zenta', 'Platform Manajemen Organisasi, Event Ticketing & Keuangan', '{"events":true,"structure":true,"gallery":true,"join":true,"about":true,"contact":true,"login":true}', '["hero","stats","about_preview","events_upcoming","leadership_preview","gallery_preview","cta_join"]', 'active');
+
+INSERT IGNORE INTO `admin_users` (`id`, `organization_id`, `name`, `email`, `password_hash`, `is_super_admin`, `is_active`, `must_change_password`) VALUES
+(1, 1, 'Super Admin ZENTA', 'admin@zenta.local', '/ScgC', 1, 1, 1);

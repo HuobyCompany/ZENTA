@@ -34,7 +34,9 @@
 
 1. **Siapkan Database**:
    - Buat database MySQL baru (misal: `zenta_db`).
-   - Impor file **`database/zenta_clean_schema.sql`** melalui phpMyAdmin atau MySQL CLI. File ini sudah mencakup seluruh tabel terbaru serta data awal `dashboard_features`.
+   - Impor file **`database/zenta_clean_schema.sql`** melalui phpMyAdmin atau MySQL CLI. File ini sudah mencakup seluruh tabel terbaru, data awal `dashboard_features`, 1 organisasi default, serta 1 akun Super Admin default:
+     - **Email Admin:** `admin@zenta.local`
+     - **Password Default:** `admin123` *(wajib segera diganti setelah login pertama)*
 2. **Konfigurasi Koneksi Database**:
    - Atur variabel lingkungan di `.htaccess` atau buat file `api/env.php` (lihat panduan lengkap di [DEPLOY.md](DEPLOY.md)).
 3. **Akses Aplikasi**:
