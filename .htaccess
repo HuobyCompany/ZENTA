@@ -1,0 +1,92 @@
+# ============================================================
+# Ormawa 2.0 - Root Apache Web Server Configuration
+# ============================================================
+
+# 1. Nonaktifkan penjelajahan direktori (Directory Browsing)
+Options -Indexes
+
+# 2. Modul Rewrite: HTTPS, Proteksi Uploads & Fallback ke Beranda
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # A. Paksa Protokol Aman HTTPS hanya di server hosting publik (KECUALIKAN localhost / 127.0.0.1)
+    # Juga kecualikan request yang sudah HTTPS via Cloudflare Tunnel / Proxy (X-Forwarded-Proto / CF-Visitor)
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteCond %{HTTP:CF-Visitor} !"scheme":"https" [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=302]
+
+    # B. Blokir Akses ke File Sensitif (.git, .env, .sql, package.json, composer.json)
+    RewriteRule ^(\.git|\.env|composer\.json|package\.json|.*\.sql) - [F,L,NC]
+
+    # C. Blokir eksekusi skrip berbahaya di dalam folder uploads (kompatibel InfinityFree tanpa .htaccess di subfolder)
+    RewriteRule ^uploads/.*\.(php|phtml|php[0-9]|phar|pl|py|jsp|asp|sh|cgi|html|htm|svg)$ - [F,L,NC]
+
+    # D. Jika path/halaman tidak ada di server, layani index.html (SPA Fallback ke Beranda)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+# 3. Proteksi File Sensitif Tambahan
+<FilesMatch "(?i)^(\.env|\.git|composer\.(json|lock)|package(-lock)?\.json|.*\.sql)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 4. MIME Types & Cache Optimal untuk PWA, SPA & Model Face Recognition
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType application/javascript .js
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Header Keamanan SPA untuk dokumen HTML
+    <FilesMatch "\.(html|htm)$">
+        Header set X-Content-Type-Options "nosniff"
+        Header set X-Frame-Options "SAMEORIGIN"
+        Header set Referrer-Policy "strict-origin-when-cross-origin"
+        Header set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://api.qrserver.com https://app.midtrans.com https://app.sandbox.midtrans.com data: blob:;"
+    </FilesMatch>
+
+    # Aset statis gambar & ikon: cache agresif untuk performa
+    <FilesMatch "\.(svg|png|jpg|jpeg|webp|ico)$">
+        Header set Cache-Control "max-age=2592000, public"
+    </FilesMatch>
+
+    # Manifest PWA: cache singkat agar branding cepat sinkron
+    <FilesMatch "\.webmanifest$">
+        Header set Content-Type "application/manifest+json; charset=UTF-8"
+        Header set Cache-Control "max-age=300, must-revalidate"
+    </FilesMatch>
+
+    # Service Worker: wajib no-cache agar pembaruan SW langsung aktif
+    <Files "sw.js">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </Files>
+
+    # Skrip aplikasi JS & CSS: revalidasi agar perubahan kode langsung diterima peramban tanpa terhalang cache
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+
+    # Shard model AI face-api (tanpa ekstensi / shard file)
+    <FilesMatch "(?i)(shard[0-9]+|manifest\.json)$">
+        Header set Content-Type "application/octet-stream"
+        Header set Cache-Control "max-age=31536000, public, immutable"
+    </FilesMatch>
+</IfModule>
+
+# 5. Konfigurasi Environment Variable Opsional untuk Hosting cPanel (Uncomment jika diperlukan)
+# SetEnv ORMAWA_DB_HOST localhost
+# SetEnv ORMAWA_DB_PORT 3306
+# SetEnv ORMAWA_DB_NAME nama_database_anda
+# SetEnv ORMAWA_DB_USER nama_user_database
+# SetEnv ORMAWA_DB_PASS password_database_anda
+# SetEnv ORMAWA_ENV production

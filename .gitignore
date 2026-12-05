@@ -1,0 +1,12 @@
+# Environment & local secrets
+api/env.php
+.env
+
+# Uploaded user files (keep folder structure via .gitkeep)
+uploads/*/*
+!uploads/*/.gitkeep
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

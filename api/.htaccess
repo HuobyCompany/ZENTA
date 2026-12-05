@@ -1,0 +1,17 @@
+# ============================================================
+# Ormawa 2.0 - API Directory Protection
+# ============================================================
+
+# 1. Nonaktifkan penjelajahan direktori
+Options -Indexes
+
+# 2. Blokir akses langsung ke file internal driver (hanya boleh di-require oleh index.php)
+<FilesMatch "(?i)^(WaBusinessDriver|GatewayDriver|env)\.php$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</FilesMatch>

@@ -1,0 +1,103 @@
+/* Ormawa 2.0 - Design Tokens */
+/* Font Plus Jakarta Sans dimuat lewat <link> di index.html */
+
+:root {
+  /* Default Branding Colors (overridden dynamically per org) */
+  --color-primary: #2347E0;
+  --color-primary-rgb: 35, 71, 224;
+  --color-primary-10: rgba(35, 71, 224, 0.10);
+  --color-primary-contrast: #FFFFFF;
+  --color-accent: #FFC53D;
+  --color-accent-rgb: 255, 197, 61;
+  --color-accent-contrast: #0F1B3D;
+  
+  --color-bg: #F6F7FB;
+  --color-bg-text: #0F1B3D;
+  --color-bg-text-muted: #64748B;
+  --color-header-bg: #FFFFFF;
+  --color-header-text: #0F1B3D;
+  --color-header-text-muted: #64748B;
+  --color-header-pill-bg: #F1F5F9;
+  --color-header-border: rgba(226, 232, 240, 0.85);
+  --color-footer-bg: #FFFFFF;
+  --color-footer-text: #0F1B3D;
+  --color-footer-text-muted: #64748B;
+  --color-footer-active: #2347E0;
+  --color-footer-active-bg: rgba(35, 71, 224, 0.10);
+  --color-footer-border: rgba(226, 232, 240, 0.85);
+  --color-icon: #2347E0;
+  --color-icon-rgb: 35, 71, 224;
+  --color-icon-10: rgba(35, 71, 224, 0.10);
+  --color-icon-contrast: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F4F9;
+  --color-border: #E6E9F2;
+  --color-border-subtle: #F0F3FA;
+  
+  --color-text: #0F1B3D;
+  --color-text-muted: #64748B;
+  --color-text-subtle: #94A3B8;
+  
+  /* Status Colors */
+  --color-success: #10B981;
+  --color-success-bg: #ECFDF5;
+  --color-warning: #F59E0B;
+  --color-warning-bg: #FFFBEB;
+  --color-info: #3B82F6;
+  --color-info-bg: #EFF6FF;
+  --color-danger: #EF4444;
+  --color-danger-bg: #FEF2F2;
+
+  /* Typography */
+  --font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-md: 1.125rem;   /* 18px */
+  --font-size-lg: 1.25rem;    /* 20px */
+  --font-size-xl: 1.5rem;     /* 24px */
+  --font-size-2xl: 1.75rem;   /* 28px */
+  --font-size-3xl: 2rem;      /* 32px */
+  
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* Spacing */
+  --space-1: 0.25rem;  /* 4px */
+  --space-2: 0.5rem;   /* 8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.25rem;  /* 20px */
+  --space-6: 1.5rem;   /* 24px */
+  --space-8: 2rem;     /* 32px */
+  --space-10: 2.5rem;  /* 40px */
+  --space-12: 3rem;    /* 48px */
+
+  /* Borders & Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+  --radius-theme: 16px; /* Dynamic per org */
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 27, 61, 0.04);
+  --shadow-sm: 0 2px 4px rgba(15, 27, 61, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 27, 61, 0.08);
+  --shadow-lg: 0 10px 24px rgba(15, 27, 61, 0.12);
+  --shadow-sheet: 0 -8px 30px rgba(15, 27, 61, 0.16);
+
+  /* Layout Constants */
+  --top-bar-height: 56px;
+  --bottom-nav-height: 64px;
+  --mobile-max-width: 430px;
+  
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 350ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}

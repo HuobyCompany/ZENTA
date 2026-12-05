@@ -1,0 +1,322 @@
+/**
+ * Ormawa 2.0 - Profile View (Tentang Kami / Profil Organisasi)
+ * Rute: #/tentang atau #/profil
+ * Berisi:
+ *   - Header Branding Organisasi (Logo/Inisial, Nama, Tagline, Kampus)
+ *   - Deskripsi Organisasi (About)
+ *   - Visi & Misi
+ *   - Nilai-Nilai Utama (Values) jika tersedia
+ *   - Media Sosial & Kontak Resmi Organisasi
+ */
+import { escapeHtml, getInitials } from '../core/utils.js';
+
+function getSocialUrl(platform, rawVal) {
+  if (!rawVal) return '#';
+  const val = String(rawVal).trim();
+  if (val.startsWith('http://') || val.startsWith('https://')) return val;
+
+  const handle = val.replace(/^@/, '');
+  switch (platform.toLowerCase()) {
+    case 'instagram':
+      return `https://instagram.com/${handle}`;
+    case 'youtube':
+      return `https://youtube.com/@${handle}`;
+    case 'tiktok':
+      return `https://tiktok.com/@${handle}`;
+    case 'linkedin':
+      return `https://linkedin.com/company/${handle}`;
+    case 'github':
+      return `https://github.com/${handle}`;
+    case 'twitter':
+    case 'x':
+      return `https://x.com/${handle}`;
+    default:
+      return `https://${platform}.com/${handle}`;
+  }
+}
+
+function getSocialMeta(platform) {
+  const p = platform.toLowerCase();
+  switch (p) {
+    case 'instagram':
+      return {
+        label: 'Instagram',
+        icon: 'bi-instagram',
+        bg: 'bg-rose-50',
+        text: 'text-rose-600',
+        border: 'hover:border-rose-300'
+      };
+    case 'youtube':
+      return {
+        label: 'YouTube',
+        icon: 'bi-youtube',
+        bg: 'bg-red-50',
+        text: 'text-red-600',
+        border: 'hover:border-red-300'
+      };
+    case 'tiktok':
+      return {
+        label: 'TikTok',
+        icon: 'bi-tiktok',
+        bg: 'bg-slate-100',
+        text: 'text-slate-900',
+        border: 'hover:border-slate-400'
+      };
+    case 'linkedin':
+      return {
+        label: 'LinkedIn',
+        icon: 'bi-linkedin',
+        bg: 'bg-sky-50',
+        text: 'text-sky-600',
+        border: 'hover:border-sky-300'
+      };
+    case 'github':
+      return {
+        label: 'GitHub',
+        icon: 'bi-github',
+        bg: 'bg-slate-100',
+        text: 'text-slate-800',
+        border: 'hover:border-slate-400'
+      };
+    case 'twitter':
+    case 'x':
+      return {
+        label: 'X / Twitter',
+        icon: 'bi-twitter-x',
+        bg: 'bg-slate-100',
+        text: 'text-slate-900',
+        border: 'hover:border-slate-400'
+      };
+    default:
+      return {
+        label: platform,
+        icon: 'bi-globe2',
+        bg: 'bg-blue-50',
+        text: 'text-blue-600',
+        border: 'hover:border-blue-300'
+      };
+  }
+}
+
+export function renderProfileView(org) {
+  const profile = org.profile || {};
+  const meta = org.meta || {};
+  const initials = getInitials(meta.name || meta.shortName || 'Ormawa');
+  const orgName = meta.name || 'Organisasi Mahasiswa';
+  const tagline = meta.tagline || '';
+  const campus = meta.campus || '';
+
+  const aboutText = profile.about || 'Informasi deskripsi organisasi belum ditambahkan.';
+  const vision = profile.vision || '';
+  const missions = Array.isArray(profile.mission) ? profile.mission : [];
+  const values = Array.isArray(profile.values) ? profile.values : [];
+
+  // Ambil data sosial dari profile.contact.socials / profile.contact.social
+  const contact = profile.contact || {};
+  const socialsObj = contact.socials || contact.social || {};
+  const socialEntries = Object.entries(socialsObj).filter(([_, val]) => !!val);
+
+  return `
+    <div class="flex flex-col w-full min-w-0 pb-6" id="profile-view-root">
+
+      <!-- 1. HERO BRANDING CARD -->
+      <div class="mx-5 mt-4 mb-5 rounded-[24px] overflow-hidden relative border border-[#E6E9F2] bg-white shadow-2xs">
+        <!-- Banner Top Background -->
+        <div class="w-full h-28 relative overflow-hidden bg-slate-100">
+          ${(meta.banner || meta.heroImage) ? `
+            <img src="${escapeHtml(meta.banner || meta.heroImage)}" alt="Banner" class="w-full h-full object-cover">
+          ` : `
+            <div class="w-full h-full relative" style="background: linear-gradient(135deg, var(--color-primary) 0%, color-mix(in srgb, var(--color-primary) 70%, #1e1b4b) 100%)">
+              <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full opacity-15" style="background: var(--color-primary-contrast)"></div>
+              <div class="absolute -bottom-6 -left-4 w-28 h-28 rounded-full opacity-10" style="background: var(--color-primary-contrast)"></div>
+            </div>
+          `}
+        </div>
+
+        <!-- Avatar & Identitas -->
+        <div class="px-5 pb-5 pt-0 relative flex flex-col items-center text-center">
+          <!-- Logo Circle Floating -->
+          <div class="-mt-12 mb-3">
+            ${meta.logo ? `
+              <div class="w-20 h-20 rounded-full overflow-hidden bg-white ring-4 ring-white shadow-md flex items-center justify-center">
+                <img src="${escapeHtml(meta.logo)}" alt="${escapeHtml(orgName)}" class="w-full h-full object-cover">
+              </div>
+            ` : `
+              <div class="w-20 h-20 rounded-full bg-primary text-primary-contrast ring-4 ring-white shadow-md flex items-center justify-center font-black text-2xl tracking-tight">
+                ${escapeHtml(initials)}
+              </div>
+            `}
+          </div>
+
+          <h1 class="text-[18px] font-extrabold text-slate-900 leading-snug">
+            ${escapeHtml(orgName)}
+          </h1>
+
+          ${tagline ? `
+            <p class="text-[13px] font-medium text-primary mt-1 leading-snug">
+              "${escapeHtml(tagline)}"
+            </p>
+          ` : ''}
+
+          ${campus ? `
+            <div class="flex items-center gap-1.5 text-slate-400 text-[12px] font-medium mt-2">
+              <i data-lucide="map-pin" class="text-[12px] text-slate-400"></i>
+              <span>${escapeHtml(campus)}</span>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <!-- 2. DESKRIPSI ORGANISASI -->
+      <div class="px-5 mb-5">
+        <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200/60">
+              <i data-lucide="info" class="w-5 h-5"></i>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">Tentang Organisasi</h2>
+          </div>
+          <p class="text-[13.5px] text-slate-600 leading-relaxed font-normal">
+            ${escapeHtml(aboutText)}
+          </p>
+        </div>
+      </div>
+
+      <!-- 3. VISI & MISI -->
+      ${(vision || missions.length > 0) ? `
+        <div class="px-5 mb-5 flex flex-col gap-3.5">
+          <!-- VISI -->
+          ${vision ? `
+            <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
+              <div class="flex items-center gap-2.5 mb-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+                  <i data-lucide="eye"></i>
+                </div>
+                <div>
+                  <h3 class="text-[15px] font-bold text-slate-900 leading-none">Visi</h3>
+                  <span class="text-[12px] text-slate-400 font-medium">Arah & pandangan masa depan</span>
+                </div>
+              </div>
+              <p class="text-[13.5px] text-slate-700 font-medium leading-relaxed italic bg-slate-50/80 p-3.5 rounded-xl border border-slate-100">
+                "${escapeHtml(vision)}"
+              </p>
+            </div>
+          ` : ''}
+
+          <!-- MISI -->
+          ${missions.length > 0 ? `
+            <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
+              <div class="flex items-center gap-2.5 mb-3.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+                  <i data-lucide="flag"></i>
+                </div>
+                <div>
+                  <h3 class="text-[15px] font-bold text-slate-900 leading-none">Misi</h3>
+                  <span class="text-[12px] text-slate-400 font-medium">Langkah strategis operasional</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                ${missions.map((m, idx) => `
+                  <div class="flex items-start gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[var(--color-primary-10)] text-primary text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      ${idx + 1}
+                    </div>
+                    <p class="text-[13px] text-slate-600 leading-snug flex-1">
+                      ${escapeHtml(m)}
+                    </p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      <!-- 4. MEDIA SOSIAL & KONTAK ORGANISASI -->
+      <div class="px-5 mb-2">
+        <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
+          <div class="flex items-center justify-between mb-3.5">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+                <i data-lucide="share-2"></i>
+              </div>
+              <div>
+                <h3 class="text-[15px] font-bold text-slate-900 leading-none">Media Sosial Resmi</h3>
+                <span class="text-[12px] text-slate-400 font-medium">Ikuti kanal informasi kami</span>
+              </div>
+            </div>
+          </div>
+
+          ${socialEntries.length > 0 ? `
+            <div class="grid grid-cols-1 gap-2.5">
+              ${socialEntries.map(([platform, val]) => {
+                const meta = getSocialMeta(platform);
+                const url = getSocialUrl(platform, val);
+                const displayHandle = String(val).replace(/^https?:\/\/(www\.)?[^/]+\//, '@');
+
+                return `
+                  <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+                     class="flex items-center justify-between p-3 rounded-[16px] border border-[#E6E9F2] ${meta.border} bg-white hover:bg-slate-50 active:scale-[0.98] transition-all duration-200 group">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-xl ${meta.bg} ${meta.text} flex items-center justify-center text-lg shrink-0">
+                        <i class="bi ${meta.icon}"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[13px] font-bold text-slate-900 leading-snug group-hover:text-primary transition-colors">
+                          ${escapeHtml(meta.label)}
+                        </p>
+                        <p class="text-[12px] text-slate-400 truncate">
+                          ${escapeHtml(displayHandle)}
+                        </p>
+                      </div>
+                    </div>
+                    <div class="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 group-hover:text-primary transition-colors">
+                      <i data-lucide="arrow-up-right" class="text-xs"></i>
+                    </div>
+                  </a>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <p class="text-[13px] text-slate-500 text-center py-4">
+              Belum ada media sosial yang ditautkan.
+            </p>
+          `}
+
+          <!-- EMAIL / WHATSAPP / ALAMAT -->
+          ${(contact.email || contact.whatsapp || contact.address) ? `
+            <div id="kontak-resmi" class="mt-4 pt-4 border-t border-[#E6E9F2] flex flex-col gap-2.5">
+              ${contact.email ? `
+                <a href="mailto:${escapeHtml(contact.email)}"
+                   class="flex items-center gap-3 text-slate-600 hover:text-primary transition-colors text-[12.5px] p-1">
+                  <i data-lucide="mail" class="text-slate-400 text-sm"></i>
+                  <span class="truncate font-medium">${escapeHtml(contact.email)}</span>
+                </a>
+              ` : ''}
+              ${contact.whatsapp ? `
+                <a href="https://wa.me/${escapeHtml(String(contact.whatsapp).replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener noreferrer"
+                   class="flex items-center gap-3 text-slate-600 hover:text-emerald-600 transition-colors text-[12.5px] p-1">
+                  <i data-lucide="message-circle" class="text-emerald-500 text-sm"></i>
+                  <span class="truncate font-medium">WhatsApp: ${escapeHtml(contact.whatsapp)}</span>
+                </a>
+              ` : ''}
+              ${contact.address ? `
+                <div class="flex items-start gap-3 text-slate-500 text-[12px] p-1">
+                  <i data-lucide="map-pin" class="text-slate-400 text-sm mt-0.5 shrink-0"></i>
+                  <span class="leading-relaxed">${escapeHtml(contact.address)}</span>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+        </div>
+      </div>
+
+    </div>
+  `;
+}
+
+export function attachProfileListeners(org) {
+  // Profil view interaktif murni dengan link eksternal & styling
+}

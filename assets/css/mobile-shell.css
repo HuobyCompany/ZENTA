@@ -1,0 +1,166 @@
+/* Ormawa 2.0 - Mobile Shell & Viewport Management */
+
+/* Base HTML & Body: Default mobile background */
+html, body {
+  background-color: var(--color-bg, #F6F7FB);
+}
+
+/* Di layar desktop lebar (> 480px), tampilkan latar abu netral */
+@media (min-width: 480px) {
+  html, body {
+    background-color: #E5E7EB;
+  }
+}
+
+/* Desktop Wrapper */
+.desktop-backdrop {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: transparent;
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+}
+
+@media (min-width: 480px) {
+  .desktop-backdrop {
+    background-color: #E5E7EB;
+  }
+}
+
+/* Mobile Column: Maksimal 430px di tengah, scroll alami mengikuti dokumen */
+.mobile-app-shell {
+  width: 100%;
+  max-width: var(--mobile-max-width, 430px);
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--color-bg, #F6F7FB);
+  color: var(--color-text, #0F1B3D);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+@media (min-width: 480px) {
+  .mobile-app-shell {
+    box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* App Main Content Area */
+.app-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  /* Ruang bawah untuk floating pill bottom nav + safe area */
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-content.no-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Section Standar: Padding sisi 20px, jarak antar bagian 32px */
+.mobile-section {
+  padding: 0 20px;
+  margin-bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mobile-section:first-child {
+  margin-top: 16px;
+}
+
+.mobile-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.section-title {
+  font-size: 1.25rem; /* 20px */
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.section-action-link {
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Mobile Horizontal Carousel Container */
+.horizontal-scroll-row {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 20px 12px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: -20px;
+  margin-right: -20px;
+  box-sizing: border-box;
+}
+
+.horizontal-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+.horizontal-scroll-item {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+/* Utility Tap Targets */
+.tap-target {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hide scrollbars globally for scrollable containers */
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar,
+[data-scrollbar="none"]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+.scrollbar-none,
+.no-scrollbar,
+[data-scrollbar="none"] {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}

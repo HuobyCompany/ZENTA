@@ -1,0 +1,278 @@
+/* Ormawa 2.0 - Page Specific Styles */
+
+/* ==========================================================================
+   Hero Section (Kartu bersudut membulat, latar warna utama, teks putih)
+   ========================================================================== */
+.hero-card {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-theme, 24px);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 10px 25px rgba(var(--color-primary-rgb, 35, 71, 224), 0.25);
+}
+
+.hero-org-type {
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.hero-headline {
+  font-size: 2.125rem; /* 34px tepat sesuai instruksi */
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+  margin: 0;
+}
+
+.hero-desc {
+  font-size: 1rem; /* 16px */
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+}
+
+.hero-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.hero-photo-block {
+  width: 100%;
+  height: 190px; /* Tinggi sekitar 190px sesuai instruksi */
+  border-radius: var(--radius-theme, 16px);
+  overflow: hidden;
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.12);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-photo-block img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0.08) 12px,
+    rgba(255, 255, 255, 0.16) 12px,
+    rgba(255, 255, 255, 0.16) 24px
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+  font-weight: 500;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Statistik: MAKSIMAL 3 kotak dalam 1 baris
+   ========================================================================== */
+.stats-row-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stat-card-3col {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-theme, 16px);
+  padding: 12px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: var(--shadow-xs);
+  min-height: 80px;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.stat-number {
+  font-size: 1.25rem; /* ~20px */
+  font-weight: 800;
+  color: var(--color-primary);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-label-small {
+  font-size: 0.75rem; /* ~11.5px */
+  color: var(--color-text-muted);
+  font-weight: 500;
+  line-height: 1.2;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Tentang Singkat
+   ========================================================================== */
+.about-simple-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-theme, 16px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-xs);
+}
+
+.about-simple-text {
+  font-size: 1rem; /* 16px */
+  line-height: 1.6;
+  color: var(--color-text);
+  margin: 0;
+}
+
+/* ==========================================================================
+   Galeri: Grid 2 Kolom
+   ========================================================================== */
+.gallery-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gallery-grid-card {
+  border-radius: var(--radius-theme, 16px);
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-xs);
+  display: flex !important;
+  flex-direction: column !important;
+  text-decoration: none;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.gallery-grid-visual {
+  width: 100%;
+  height: 110px;
+  background: linear-gradient(135deg, rgba(var(--color-primary-rgb, 35, 71, 224), 0.85), #1e1b4b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.8);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.gallery-grid-info {
+  padding: 10px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.gallery-grid-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.gallery-grid-date {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   Ajakan Bergabung: Blok Gelap (Dark Block)
+   ========================================================================== */
+.cta-dark-card {
+  background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-theme, 24px);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+}
+
+.cta-dark-title {
+  font-size: 1.35rem; /* ~22px */
+  font-weight: 800;
+  line-height: 1.25;
+  color: #FFFFFF;
+  margin: 0;
+}
+
+.cta-dark-desc {
+  font-size: 0.95rem; /* ~15px */
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.app-footer {
+  padding: 28px 20px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  margin-top: 16px;
+}
+
+.footer-org-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.footer-copy {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.footer-badge {
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+  margin-top: 4px;
+}

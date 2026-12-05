@@ -1,0 +1,835 @@
+/* Ormawa 2.0 - Reusable UI Components */
+
+/* ==========================================================================
+   Top Bar (Satu baris, Sticky, Lebar tepat sama dengan kolom 430px)
+   ========================================================================== */
+.top-bar {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  max-width: var(--mobile-max-width, 430px);
+  margin: 0 auto;
+  height: calc(var(--top-bar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 20px;
+  padding-right: 20px;
+  z-index: 100;
+  box-sizing: border-box;
+}
+
+.top-bar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.top-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.top-bar-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.top-bar-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.top-bar-single-title {
+  font-size: 1.05rem; /* ~17px */
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.top-bar-btn-back {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+  transition: transform var(--transition-fast);
+}
+
+.top-bar-btn-back:active {
+  transform: scale(0.92);
+}
+
+/* ==========================================================================
+   Bottom Navigation (Fixed, Lebar tepat sama dengan kolom 430px)
+   ========================================================================== */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--mobile-max-width, 430px);
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 100;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+  padding-left: 4px;
+  padding-right: 4px;
+  overflow: visible;
+}
+
+.nav-item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--bottom-nav-height);
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  gap: 3px;
+  position: relative;
+  transition: color var(--transition-fast), transform var(--transition-fast);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.nav-item span {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.nav-item:active {
+  transform: scale(0.92);
+}
+
+.nav-item.active {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 3px;
+  background-color: var(--color-primary);
+  border-radius: 0 0 4px 4px;
+}
+
+.nav-item-icon {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-item-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+/* More Menu Item Links inside Bottom Sheet */
+.more-menu-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.more-menu-link:active {
+  background-color: var(--color-surface-subtle);
+}
+
+.more-menu-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: rgba(var(--color-primary-rgb, 35, 71, 224), 0.08);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.more-menu-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+.more-menu-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.more-menu-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.more-menu-desc {
+  font-size: 0.775rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.more-menu-arrow {
+  color: var(--color-text-muted);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.95rem; /* ~15px */
+  padding: 12px 20px;
+  border-radius: var(--radius-theme, 16px);
+  min-height: 44px;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.btn-accent {
+  background-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.btn-hero-secondary {
+  background-color: transparent;
+  color: #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.btn-secondary {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  min-height: 38px;
+  border-radius: calc(var(--radius-theme, 16px) * 0.75);
+}
+
+.btn-lg {
+  padding: 14px 20px;
+  font-size: 1rem;
+  min-height: 52px;
+  height: 52px;
+  font-weight: 700;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ==========================================================================
+   Badges & Chips
+   ========================================================================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  line-height: 1;
+}
+
+.badge-upcoming {
+  background-color: var(--color-info-bg);
+  color: #1D4ED8; /* WCAG AA kontras tinggi */
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.badge-ongoing {
+  background-color: var(--color-success-bg);
+  color: #047857; /* WCAG AA kontras tinggi */
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.badge-completed {
+  background-color: var(--color-surface-subtle);
+  color: #475569; /* WCAG AA kontras tinggi */
+  border: 1px solid var(--color-border);
+}
+
+.badge-primary {
+  background-color: rgba(var(--color-primary-rgb, 35, 71, 224), 0.12);
+  color: var(--color-primary);
+}
+
+/* ==========================================================================
+   Cards
+   ========================================================================== */
+.card {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-theme, 16px);
+  padding: 16px;
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* Event Card (untuk horizontal swipe) */
+.card-event {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-theme, 16px);
+  box-shadow: var(--shadow-xs);
+}
+
+.card-event-banner {
+  height: 125px;
+  background: linear-gradient(135deg, var(--color-primary) 0%, #1e1b4b 100%);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 10px;
+}
+
+.card-event-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at bottom right, rgba(255, 255, 255, 0.25), transparent 70%);
+}
+
+.card-event-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-event-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.card-event-title {
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-event-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.775rem;
+  color: var(--color-text-muted);
+}
+
+.card-event-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Person Card (2 Kolom Grid) */
+.person-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.card-person-grid {
+  background: var(--color-surface);
+  border-radius: var(--radius-theme, 16px);
+  padding: 16px 12px;
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+
+.card-person-grid:active {
+  transform: scale(0.96);
+}
+
+.avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 8px;
+}
+
+.avatar-lg {
+  width: 72px;
+  height: 72px;
+  font-size: 1.4rem;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.person-name-grid {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+  margin-bottom: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.person-role-grid {
+  font-size: 0.775rem;
+  color: var(--color-primary);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* ==========================================================================
+   Bottom Sheet Modal
+   ========================================================================== */
+.bottom-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 27, 61, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 200;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition-normal), visibility var(--transition-normal);
+}
+
+.bottom-sheet-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.bottom-sheet-container {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 100%);
+  width: 100%;
+  max-width: var(--mobile-max-width, 430px);
+  max-height: calc(85vh - env(safe-area-inset-bottom, 0px));
+  max-height: calc(85dvh - env(safe-area-inset-bottom, 0px));
+  background-color: var(--color-surface);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow-sheet);
+  z-index: 210;
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--transition-normal);
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-sheet-backdrop.open .bottom-sheet-container {
+  transform: translate(-50%, 0);
+}
+
+.bottom-sheet-handle-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px 0 6px;
+}
+
+.bottom-sheet-handle {
+  width: 36px;
+  height: 4px;
+  background-color: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.bottom-sheet-header {
+  padding: 8px 20px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.bottom-sheet-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.bottom-sheet-content {
+  padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   Empty State
+   ========================================================================== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 20px;
+  gap: 12px;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-theme, 16px);
+  border: 1px dashed var(--color-border);
+}
+
+.empty-state-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-state-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.empty-state-desc {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  max-width: 280px;
+}
+
+
+/* ==========================================================================
+   PERBAIKAN UI/UX & KOMPATIBILITAS SAFARI iOS (rilis perbaikan)
+   ========================================================================== */
+
+/* 1. Safari iOS < 16 tidak mengenal overflow-x: clip -> cegah geser horizontal di level halaman.
+      (Sengaja tidak dipasang pada .mobile-app-shell agar position: sticky tetap bekerja.) */
+@supports not (overflow: clip) {
+  html { overflow-x: hidden; }
+}
+
+/* 2. Semua kolom isian WAJIB >= 16px, jika tidak Safari iOS memperbesar layar otomatis saat fokus.
+      Kelas Tailwind (text-sm, text-xs, text-[13px]) tidak boleh mengecilkannya. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+select,
+textarea {
+  font-size: 16px !important;
+}
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+}
+
+/* 3. Perluas area sentuh tombol ikon kecil (<44px) tanpa mengubah tata letak */
+:is(button, a).w-6:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).w-7:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).w-8:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).w-9:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).size-6:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).size-7:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).size-8:not(.absolute):not(.fixed):not(.sticky),
+:is(button, a).size-9:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+:is(button, a).w-6:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).w-7:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).w-8:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).w-9:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).size-6:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).size-7:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).size-8:not(.absolute):not(.fixed):not(.sticky)::after,
+:is(button, a).size-9:not(.absolute):not(.fixed):not(.sticky)::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* 4. Bottom sheet: jangan "tembus" scroll ke halaman di belakang; mendukung tarik-untuk-tutup */
+.bottom-sheet-container,
+.bottom-sheet-content {
+  overscroll-behavior: contain;
+}
+.bottom-sheet-container.is-dragging {
+  transition: none;
+}
+.bottom-sheet-handle-wrap {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* 5. Indikator pemuatan awal */
+.boot-loader {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60dvh;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.boot-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  animation: boot-spin 0.8s linear infinite;
+}
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+
+/* 6. Gerak berkurang (aksesibilitas) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 7. Interactive Bottom Navigation Keyframes & Micro-interactions */
+@keyframes nav-pop {
+  0% {
+    transform: translateY(0) scale(0.9);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.1);
+  }
+  100% {
+    transform: translateY(-6px) scale(1.05);
+  }
+}
+
+.animate-nav-active {
+  animation: nav-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* 8. Global Customizable Button Animation Effects (data-btn-effect) */
+html[data-btn-effect] button:not(:disabled),
+html[data-btn-effect] a[class*="rounded-"],
+html[data-btn-effect] [role="button"],
+html[data-btn-effect] .btn {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A. Ripple & Bubble Effect */
+.ormawa-fx-ripple-wave {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(var(--color-primary-rgb, 35, 71, 224), 0.22) 60%, transparent 100%);
+  transform: scale(0);
+  pointer-events: none;
+  z-index: 2;
+  animation: ormawa-ripple-expand 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ormawa-fx-bubble {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(var(--color-primary-rgb, 35, 71, 224), 0.25);
+  pointer-events: none;
+  z-index: 3;
+  animation: ormawa-bubble-float 0.6s ease-out forwards;
+}
+@keyframes ormawa-ripple-expand {
+  0% { transform: scale(0); opacity: 0.9; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+@keyframes ormawa-bubble-float {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
+  100% { transform: translate(-50%, -26px) scale(1.25); opacity: 0; }
+}
+
+/* B. Liquid / Gooey Effect */
+html[data-btn-effect="liquid"] button:not(:disabled),
+html[data-btn-effect="liquid"] a[class*="rounded-"],
+html[data-btn-effect="liquid"] .btn {
+  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.3s ease, filter 0.25s ease;
+}
+html[data-btn-effect="liquid"] button:not(:disabled):active,
+html[data-btn-effect="liquid"] a[class*="rounded-"]:active,
+html[data-btn-effect="liquid"] .btn:active {
+  transform: scale(0.95, 1.03);
+}
+.ormawa-fx-liquid-wave {
+  position: absolute;
+  border-radius: 42% 58% 63% 37% / 44% 48% 52% 56%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(var(--color-accent-rgb, 255, 197, 61), 0.28) 50%, rgba(var(--color-primary-rgb, 35, 71, 224), 0.15) 100%);
+  transform: scale(0) rotate(0deg);
+  pointer-events: none;
+  z-index: 2;
+  animation: ormawa-liquid-morph 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes ormawa-liquid-morph {
+  0% { transform: scale(0.1) rotate(0deg); opacity: 0.95; }
+  60% { transform: scale(0.9) rotate(28deg); opacity: 0.55; }
+  100% { transform: scale(1.18) rotate(45deg); opacity: 0; }
+}
+
+/* C. Squishy / Pulse Effect (hanya saat ditekan) */
+html[data-btn-effect="squishy"] .ormawa-fx-animating {
+  animation: ormawa-squishy-press 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+@keyframes ormawa-squishy-press {
+  0% { transform: scale(1, 1); }
+  25% { transform: scaleX(1.08) scaleY(0.88); }
+  55% { transform: scaleX(0.96) scaleY(1.04); }
+  100% { transform: scale(1, 1); }
+}
+
+/* D. Jelly Bounce (hanya saat ditekan) */
+html[data-btn-effect="jelly"] .ormawa-fx-animating {
+  animation: ormawa-jelly-press 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+@keyframes ormawa-jelly-press {
+  0% { transform: scale(1); }
+  25% { transform: scale(0.91); }
+  55% { transform: scale(1.06, 0.95); }
+  80% { transform: scale(0.98, 1.02); }
+  100% { transform: scale(1); }
+}
+
+/* E. Neon Glow & Lift (hanya saat ditekan) */
+html[data-btn-effect="glow"] .ormawa-fx-animating {
+  animation: ormawa-glow-press 0.45s ease-out !important;
+}
+@keyframes ormawa-glow-press {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--color-primary-rgb, 35, 71, 224), 0.45); }
+  35% { transform: scale(0.96); box-shadow: 0 0 0 6px rgba(var(--color-primary-rgb, 35, 71, 224), 0.25), 0 8px 22px -2px rgba(var(--color-primary-rgb, 35, 71, 224), 0.45); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--color-primary-rgb, 35, 71, 224), 0); }
+}
+
+/* F. 3D Tactile Press (hanya saat ditekan) */
+html[data-btn-effect="magnetic"] .ormawa-fx-animating {
+  animation: ormawa-tactile-press 0.28s ease-out !important;
+}
+@keyframes ormawa-tactile-press {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(2px) scale(0.97); box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.22); }
+  100% { transform: translateY(0) scale(1); }
+}

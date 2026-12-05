@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ormawa">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Ormawa 2.0 - Platform Web Dinamis Organisasi Mahasiswa Mobile-First">
+  
+  <title>Ormawa 2.0</title>
+
+  <!-- PWA Manifest & Favicon -->
+  <link rel="icon" type="image/svg+xml" href="assets/icons/app-icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  
+  <!-- Tailwind CSS via CDN & Dynamic Theme Configuration -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: 'var(--color-primary)',
+            'primary-10': 'var(--color-primary-10)',
+            'primary-contrast': 'var(--color-primary-contrast)',
+            accent: 'var(--color-accent)',
+            'accent-contrast': 'var(--color-accent-contrast)',
+            icon: 'var(--color-icon)',
+            'icon-10': 'var(--color-icon-10)',
+            'icon-contrast': 'var(--color-icon-contrast)',
+            surface: 'var(--color-surface)',
+            background: 'var(--color-bg)',
+            brandtext: 'var(--color-text)',
+            muted: 'var(--color-text-muted)',
+            line: '#E6E9F2'
+          },
+          fontFamily: {
+            sans: ['var(--font-family)', 'Plus Jakarta Sans', 'sans-serif']
+          },
+          aspectRatio: {
+            '16/9': '16 / 9'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Font: dimuat via <link> (bukan @import CSS) agar tidak memblokir render -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+
+  <!-- Bootstrap Icons (Fallback) & Lucide Icons (Modern Stroke) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="assets/css/reset.css">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/mobile-shell.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+
+  <style>
+    /* Mobile-first smooth aesthetic scrollbar tanpa merusak input/textarea */
+    .no-scrollbar, .hide-scrollbar {
+      -ms-overflow-style: none !important;
+      scrollbar-width: none !important;
+    }
+    .no-scrollbar::-webkit-scrollbar,
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    /* Scrollbar halus untuk kontainer aplikasi */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      scroll-behavior: smooth;
+    }
+    @media (max-width: 640px) {
+      body::-webkit-scrollbar, html::-webkit-scrollbar {
+        display: none;
+        width: 0;
+      }
+    }
+    @media (min-width: 641px) {
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.4);
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(100, 116, 139, 0.6);
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--color-bg,#F6F7FB)] sm:bg-slate-200 text-slate-900 antialiased font-sans">
+  <!-- Desktop Backdrop Container (Layar lebar abu netral terpusat, mobile 100% lebar) -->
+  <div class="desktop-backdrop min-h-screen min-h-[100dvh] w-full flex justify-center bg-transparent sm:bg-slate-200 p-0 m-0">
+    <!-- Centered Mobile Shell (Max 430px, min-w-0 untuk responsive shrink) -->
+    <div class="mobile-app-shell w-full max-w-[430px] min-w-0 min-h-screen min-h-[100dvh] bg-[var(--color-bg,#F6F7FB)] text-[var(--color-text,#0F1B3D)] relative flex flex-col sm:shadow-xl" id="app-shell">
+      <!-- Sticky Top Bar -->
+      <div id="top-bar-container" class="sticky top-0 z-40 w-full min-w-0"></div>
+
+      <!-- Main Dynamic Content -->
+      <main id="content-container" class="app-content min-w-0 flex-1 flex flex-col w-full"><div class="boot-loader" role="status" aria-live="polite"><span class="boot-spinner" aria-hidden="true"></span><span>Memuat…</span></div><noscript><p class="p-6 text-center">Aplikasi ini membutuhkan JavaScript. Aktifkan JavaScript di peramban Anda.</p></noscript></main>
+
+      <!-- Fixed Bottom Navigation (5 Slots) -->
+      <div id="bottom-nav-container" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50"></div>
+    </div>
+  </div>
+
+  <!-- Entry Script (ES Module) -->
+  <script type="module" src="src/app.js?v=2.0.2"></script>
+</body>
+</html>
