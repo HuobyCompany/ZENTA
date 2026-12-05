@@ -1407,3 +1407,23 @@ CREATE TABLE `study_programs` (
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-12-06  1:31:36
+
+-- ============================================================
+-- SEED DATA WAJIB: DASHBOARD FEATURES (ZENTA)
+-- ============================================================
+INSERT IGNORE INTO `dashboard_features` (`feature_key`, `label`) VALUES
+('anggota', 'Manajemen Anggota'),
+('kegiatan', 'Kegiatan & Acara'),
+('kepanitiaan', 'Kepanitiaan Acara'),
+('kas', 'Buku Kas & Keuangan'),
+('iuran', 'Tagihan & Iuran Anggota'),
+('pengumuman', 'Pengumuman'),
+('notifikasi', 'Kirim Notifikasi'),
+('surat', 'Arsip Surat'),
+('galeri', 'Album Galeri'),
+('artikel', 'Artikel & Berita'),
+('produk', 'Produk & Wirausaha'),
+('pesanan', 'Pesanan Produk'),
+('struktur', 'Struktur Organisasi'),
+('admin_users', 'Kelola Admin & Akses'),
+('verifikasi_profil', 'Verifikasi Data Anggota');
