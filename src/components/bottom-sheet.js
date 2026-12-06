@@ -71,7 +71,7 @@ export class BottomSheet {
   }
 
   _dragStart(e) {
-    if (!this.isOpen || e.touches.length !== 1) return;
+    if (window.innerWidth >= 1024 || !this.isOpen || e.touches.length !== 1) return;
     this._drag = { startY: e.touches[0].clientY, dy: 0, t: Date.now() };
     this.container.classList.add('is-dragging');
   }

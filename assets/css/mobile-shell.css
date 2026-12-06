@@ -5,10 +5,16 @@ html, body {
   background-color: var(--color-bg, #F6F7FB);
 }
 
-/* Di layar desktop lebar (> 480px), tampilkan latar abu netral */
-@media (min-width: 480px) {
+/* Di layar tablet/preview (480px - 1023px), tampilkan latar abu netral */
+@media (min-width: 480px) and (max-width: 1023px) {
   html, body {
     background-color: #E5E7EB;
+  }
+}
+
+@media (min-width: 1024px) {
+  html, body {
+    background-color: var(--color-bg, #F6F7FB);
   }
 }
 
@@ -23,13 +29,19 @@ html, body {
   overflow-x: clip;
 }
 
-@media (min-width: 480px) {
+@media (min-width: 480px) and (max-width: 1023px) {
   .desktop-backdrop {
     background-color: #E5E7EB;
   }
 }
 
-/* Mobile Column: Maksimal 430px di tengah, scroll alami mengikuti dokumen */
+@media (min-width: 1024px) {
+  .desktop-backdrop {
+    background-color: var(--color-bg, #F6F7FB);
+  }
+}
+
+/* Mobile Column: Maksimal 430px di tengah (< 1024px), melebar di PC (>= 1024px) */
 .mobile-app-shell {
   width: 100%;
   max-width: var(--mobile-max-width, 430px);
@@ -46,9 +58,24 @@ html, body {
   min-width: 0;
 }
 
-@media (min-width: 480px) {
+@media (min-width: 480px) and (max-width: 1023px) {
   .mobile-app-shell {
     box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobile-app-shell {
+    max-width: none;
+    margin: 0;
+    min-height: calc(100dvh - 2rem);
+  }
+
+  .mobile-app-shell[data-pc-auth="true"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    justify-content: center;
   }
 }
 
@@ -66,6 +93,16 @@ html, body {
 
 .app-content.no-nav {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 1024px) {
+  .app-content {
+    padding-bottom: 24px;
+  }
+
+  .mobile-section {
+    padding: 0 28px;
+  }
 }
 
 /* Section Standar: Padding sisi 20px, jarak antar bagian 32px */

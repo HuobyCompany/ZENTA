@@ -63,7 +63,7 @@ function renderAvatar(member, colorScheme, sizeCls = 'w-14 h-14 text-base') {
 // ─────────────────────────────────────────────
 function renderHero(period) {
   return `
-    <div class="mx-5 mt-4 mb-5 rounded-[20px] overflow-hidden relative"
+    <div class="mx-5 lg:mx-7 mt-4 lg:mt-6 mb-5 rounded-[20px] overflow-hidden relative"
       style="background: linear-gradient(135deg, var(--color-primary) 0%, color-mix(in srgb, var(--color-primary) 70%, #1e1b4b) 100%)">
       <!-- Decorative circles -->
       <div class="absolute -top-6 -right-6 w-28 h-28 rounded-full opacity-10"
@@ -92,7 +92,7 @@ function renderHero(period) {
 function renderPeriodChips(periods) {
   if (!periods || periods.length <= 1) return '';
   return `
-    <div class="flex gap-2 px-5 mb-5 overflow-x-auto no-scrollbar" style="scrollbar-width:none">
+    <div class="flex gap-2 px-5 lg:px-7 mb-5 overflow-x-auto no-scrollbar" style="scrollbar-width:none">
       ${periods.map(p => `
         <button type="button" data-period-id="${escapeHtml(p.id)}"
           class="structure-period-chip shrink-0 px-4 py-1.5 rounded-full text-[13px] font-semibold border transition active:scale-95
@@ -121,7 +121,7 @@ function renderStats(period) {
   ];
 
   return `
-    <div class="grid grid-cols-3 gap-2.5 px-4 mb-6">
+    <div class="grid grid-cols-3 gap-2.5 lg:gap-4 px-4 lg:px-7 mb-6">
       ${stats.map(s => `
         <div class="bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-col items-center gap-1.5 text-center shadow-2xs">
           <div class="w-8 h-8 rounded-xl ${s.color} flex items-center justify-center">
@@ -187,7 +187,7 @@ function renderDivisionSection(division, divIndex) {
   const members = division.members || [];
 
   return `
-    <div class="px-5 mb-6">
+    <div class="px-5 lg:px-7 mb-6 lg:mb-8">
       <!-- Division Header -->
       <div class="flex items-start gap-3 mb-3">
         <div class="w-9 h-9 rounded-[12px] ${color.bg} ${color.text} flex items-center justify-center shrink-0 mt-0.5">
@@ -202,7 +202,7 @@ function renderDivisionSection(division, divIndex) {
       </div>
 
       <!-- Members Grid -->
-      <div class="grid grid-cols-2 gap-3" data-div-index="${divIndex}">
+      <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4" data-div-index="${divIndex}">
         ${members.map(m => renderMemberCard(m, divIndex)).join('')}
       </div>
     </div>`;

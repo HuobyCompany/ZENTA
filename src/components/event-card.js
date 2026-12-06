@@ -68,7 +68,7 @@ export function renderEventCard({ event, mode = 'carousel' }) {
   if (mode === 'carousel') {
     return `
       <a href="${detailUrl}"
-         class="shrink-0 w-[260px] bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col group snap-start active:scale-[.98]"
+         class="shrink-0 w-[260px] lg:w-full bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col group snap-start active:scale-[.98]"
          aria-label="${escapeHtml(event.title)}">
         <!-- Area Poster / Banner Foto (Tanpa Gradien) -->
         <div class="h-32 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]">
@@ -110,7 +110,7 @@ export function renderEventCard({ event, mode = 'carousel' }) {
   // Mode List card
   return `
     <a href="${detailUrl}"
-       class="w-full bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col mb-3.5 group active:scale-[.98]"
+       class="w-full bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col mb-3.5 lg:mb-0 group active:scale-[.98]"
        aria-label="${escapeHtml(event.title)}">
       <div class="h-36 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]">
         ${hasPoster ? `

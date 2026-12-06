@@ -14,7 +14,7 @@ export function renderMemberKasView(org) {
   if (!member) return '';
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-4 pb-6 gap-5" id="member-kas-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-4 lg:pt-6 pb-6 gap-5 lg:max-w-5xl lg:mx-auto" id="member-kas-root">
       
       <!-- Container Loading / Konten Kas -->
       <div id="member-kas-content" class="flex flex-col gap-5">

@@ -45,7 +45,7 @@ export function renderAdminPresensiView(org, { id }) {
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-presensi-root">
       
       <!-- MAIN CONTAINER -->
-      <div class="max-w-2xl mx-auto w-full p-4 pt-4 flex flex-col gap-3.5 pb-8">
+      <div class="max-w-2xl lg:max-w-5xl mx-auto w-full p-4 lg:p-6 pt-4 flex flex-col gap-3.5 pb-8">
         
         <!-- CARD 1: EVENT TITLE & ACTIONS TOOLBAR -->
         <div class="bg-white rounded-2xl p-4 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">

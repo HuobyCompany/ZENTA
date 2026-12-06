@@ -25,11 +25,11 @@ export function renderAdminUsersView() {
   }
 
   return `
-    <div class="flex flex-col w-full min-w-0 max-w-2xl mx-auto p-4 sm:p-6 pb-24 gap-4" id="admin-users-root">
+    <div class="flex flex-col w-full min-w-0 max-w-2xl lg:max-w-5xl mx-auto p-4 sm:p-6 pb-24 lg:pb-10 gap-4" id="admin-users-root">
 
       <!-- DAFTAR ADMIN -->
-      <div id="admin-users-list" class="flex flex-col gap-3 min-h-[160px]">
-        <div class="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+      <div id="admin-users-list" class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4 min-h-[160px]">
+        <div class="lg:col-span-2 p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
           <i data-lucide="loader-2" class="animate-spin text-2xl text-primary"></i>
           <span class="text-sm">Memuat daftar admin...</span>
         </div>
@@ -37,7 +37,7 @@ export function renderAdminUsersView() {
 
       <!-- STICKY FAB -->
       <a href="#/admin/users/tambah" id="btn-open-add-admin"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-white shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-white shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Tambah Admin Baru" title="Tambah Admin Baru">
         <i data-lucide="user-plus"></i>
       </a>

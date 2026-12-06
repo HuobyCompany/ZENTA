@@ -233,7 +233,7 @@ export class Router {
         view = 'admin-form-builder';
         param = action || null;
       } else if (param === 'panduan' || param === 'sop') {
-        view = 'admin-kas';
+        view = 'admin-panduan';
         param = null;
       } else if (param === 'notifikasi') {
         view = action ? 'admin-notifikasi-detail' : 'admin-notifikasi';

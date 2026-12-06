@@ -32,8 +32,8 @@ export function renderHomeView(org) {
       <!-- ===== 1. HEADER PROFIL ALA X.COM (TWITTER) ===== -->
       ${renderXProfileHeader(org)}
 
-      <!-- ===== KONTEN BERANDA DENGAN PADDING SISI 20PX ===== -->
-      <div class="flex flex-col gap-7 px-5 pb-8 pt-5">
+      <!-- ===== KONTEN BERANDA DENGAN PADDING SISI 20PX (28PX DI PC) ===== -->
+      <div class="flex flex-col gap-7 lg:gap-8 px-5 lg:px-7 pb-8 pt-5 lg:pt-6">
 
         <!-- 2. Kegiatan Mendatang (Tanpa Chip Filter & Tanpa Kategori) -->
         ${renderUpcomingEventsSection(org)}
@@ -76,8 +76,8 @@ function renderXProfileHeader(org) {
 
   return `
     <section class="w-full bg-white border-b border-[#E6E9F2] relative" id="x-profile-header" aria-label="Profil Organisasi">
-      <!-- Cover Banner 16:9 ala X.com -->
-      <div class="w-full aspect-[16/9] relative overflow-hidden z-0" style="background: ${bannerColor};">
+      <!-- Cover Banner 16:9 ala X.com (di PC dibatasi tinggi proporsional) -->
+      <div class="w-full aspect-[16/9] lg:aspect-auto lg:h-[240px] xl:h-[260px] relative overflow-hidden z-0" style="background: ${bannerColor};">
         ${hasCover ? `
           <img src="${escapeHtml(coverImage)}" alt="Cover ${escapeHtml(name)}" class="w-full h-full object-cover">
         ` : `
@@ -88,7 +88,7 @@ function renderXProfileHeader(org) {
       </div>
 
       <!-- Area Profil Bawah Cover -->
-      <div class="px-5 pb-5 relative z-10">
+      <div class="px-5 lg:px-7 pb-5 lg:pb-6 relative z-10">
         <!-- Baris PP (Lingkaran Tanpa Border, Tanpa Tombol Daftar) -->
         <div class="flex items-end justify-between -mt-10 sm:-mt-12">
           <!-- PP Logo Organisasi (Lingkaran TANPA BORDER, overlap sempurna di atas cover 16:9) -->
@@ -158,9 +158,9 @@ function renderUpcomingEventsSection(org) {
         </a>
       </div>
 
-      <!-- Horizontal Geser Kartu Kegiatan Langsung -->
+      <!-- Horizontal Geser di HP, Grid 3 Kolom di PC -->
       <div id="events-carousel-container"
-           class="flex gap-3.5 overflow-x-auto pb-2 snap-x scrollbar-none no-scrollbar"
+           class="flex gap-3.5 overflow-x-auto pb-2 snap-x scrollbar-none no-scrollbar lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:pb-0"
            style="scrollbar-width: none; -ms-overflow-style: none;">
         ${displayEvents.map(ev => renderEventCard({ event: ev, mode: 'carousel' })).join('')}
       </div>
@@ -212,8 +212,8 @@ function renderLeadershipSection(org) {
         </a>
       </div>
 
-      <!-- Kartu Geser Horizontal Kecil -->
-      <div class="flex gap-3 overflow-x-auto pb-2 snap-x scrollbar-none no-scrollbar"
+      <!-- Kartu Geser Horizontal di HP, Grid Multi-Kolom di PC -->
+      <div class="flex gap-3 overflow-x-auto pb-2 snap-x scrollbar-none no-scrollbar lg:grid lg:grid-cols-4 xl:grid-cols-5 lg:gap-4 lg:overflow-visible lg:pb-0"
            style="scrollbar-width: none; -ms-overflow-style: none;">
         ${coreMembers.map(m => renderPersonCard({ member: m, divisionId: m.divisionId, mode: 'carousel' })).join('')}
       </div>
@@ -258,8 +258,8 @@ function renderGallerySection(org) {
         </a>
       </div>
 
-      <!-- Grid 2 Kolom Foto -->
-      <div class="grid grid-cols-2 gap-3">
+      <!-- Grid 2 Kolom di HP, 4 Kolom di PC -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         ${displayPhotos.map((photo, idx) => `
           <div class="gallery-preview-item group relative aspect-square rounded-[20px] overflow-hidden bg-slate-100 border border-[#E6E9F2] shadow-xs cursor-pointer active:scale-95 transition"
                data-gallery-idx="${idx}"
@@ -300,25 +300,27 @@ function renderCtaJoinSection(org) {
 
   return `
     <section class="w-full" aria-label="Ajakan Bergabung">
-      <div class="w-full bg-white rounded-[20px] border border-[#E6E9F2] p-5 flex flex-col gap-3 shadow-xs">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-[var(--color-primary-10)] text-primary flex items-center justify-center font-bold text-lg shrink-0">
-            <i data-lucide="user-plus"></i>
+      <div class="w-full bg-white rounded-[20px] border border-[#E6E9F2] p-5 lg:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-6 shadow-xs">
+        <div class="flex flex-col gap-2.5 lg:flex-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-[var(--color-primary-10)] text-primary flex items-center justify-center font-bold text-lg shrink-0">
+              <i data-lucide="user-plus"></i>
+            </div>
+            <span class="text-[13px] font-bold text-primary uppercase tracking-wider">Rekrutmen Terbuka</span>
           </div>
-          <span class="text-[13px] font-bold text-primary uppercase tracking-wider">Rekrutmen Terbuka</span>
-        </div>
 
-        <div>
-          <h2 class="text-[20px] font-bold text-slate-900 leading-snug">
-            ${escapeHtml(tagline)}
-          </h2>
-          <p class="text-[14px] text-slate-600 leading-relaxed mt-1">
-            Bergabunglah menjadi bagian dari langkah inovasi dan kontribusi nyata kami untuk kampus dan masyarakat.
-          </p>
+          <div>
+            <h2 class="text-[20px] font-bold text-slate-900 leading-snug">
+              ${escapeHtml(tagline)}
+            </h2>
+            <p class="text-[14px] text-slate-600 leading-relaxed mt-1">
+              Bergabunglah menjadi bagian dari langkah inovasi dan kontribusi nyata kami untuk kampus dan masyarakat.
+            </p>
+          </div>
         </div>
 
         <a href="#/gabung"
-           class="w-full h-12 bg-primary text-primary-contrast rounded-xl font-bold text-[16px] flex items-center justify-center gap-2 active:scale-[.98] transition shadow-xs mt-1"
+           class="w-full lg:w-auto lg:px-7 h-12 bg-primary text-primary-contrast rounded-xl font-bold text-[16px] flex items-center justify-center gap-2 active:scale-[.98] transition shadow-xs mt-1 lg:mt-0 shrink-0"
            aria-label="${escapeHtml(joinLabel)}">
           <span>${escapeHtml(joinLabel)}</span>
           <i data-lucide="arrow-right" class="text-base"></i>

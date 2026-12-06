@@ -82,7 +82,7 @@ export function renderMemberHubView(org) {
   ].filter(item => item.show);
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-4 pb-6 gap-5" id="member-hub-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-4 lg:pt-6 pb-6 lg:pb-10 gap-5 lg:max-w-5xl lg:mx-auto" id="member-hub-root">
 
       <!-- 1. KEPALA PROFIL (ALA CARD CANVA) -->
       <div class="w-full bg-white rounded-[22px] p-4 border border-[#E6E9F2] shadow-xs flex items-center justify-between">
@@ -112,10 +112,10 @@ export function renderMemberHubView(org) {
       <!-- 3. LIST MENU DARI ATAS KE BAWAH (PERSIS REFERENSI CANVA) -->
       <div>
         <h2 class="text-[13px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-1">Layanan Anggota</h2>
-        <div class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden divide-y divide-slate-100">
+        <div class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden divide-y divide-slate-100 lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:bg-transparent lg:border-0 lg:shadow-none lg:overflow-visible">
           ${menuItems.map(item => `
             <a href="${item.href}"
-              class="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50/80 active:bg-slate-100 transition group">
+              class="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50/80 active:bg-slate-100 transition group lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200/80 lg:shadow-2xs lg:hover:border-primary/40">
               <div class="flex items-center gap-3.5 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200/60 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
                   <i data-lucide="${item.icon}" class="w-5 h-5"></i>

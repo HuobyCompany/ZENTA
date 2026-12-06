@@ -706,7 +706,7 @@ function printOfficialReceiptFromNotif(item, org) {
 
 export function renderNotificationDetailView(org, notifId, { scope = 'member' } = {}) {
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-10 gap-4" id="notification-detail-root" data-notif-id="${escapeHtml(notifId || '')}" data-scope="${escapeHtml(scope)}">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-4 lg:pt-6 pb-10 gap-4 lg:max-w-3xl lg:mx-auto" id="notification-detail-root" data-notif-id="${escapeHtml(notifId || '')}" data-scope="${escapeHtml(scope)}">
       <div id="notification-detail-content" class="flex flex-col gap-3.5">
         <div class="bg-white rounded-2xl border border-[#E6E9F2] p-8 text-center text-slate-400">
           <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto"></i>

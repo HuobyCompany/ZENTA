@@ -14,15 +14,15 @@ let _currentMode = 'wa_biasa'; // 'wa_biasa' | 'wa_business' | 'gateway'
 export function renderAdminKasPengaturanView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-kas-pengaturan-root">
-      <div class="max-w-2xl mx-auto w-full p-4 flex flex-col gap-5 pb-6 pt-4">
+      <div class="max-w-2xl lg:max-w-4xl mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 pb-6 pt-4">
 
         <!-- TOOLBAR -->
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-black text-slate-900">Metode Pembayaran</h2>
           <a href="#/admin/panduan"
             class="h-9 px-3.5 rounded-xl border border-[#E6E9F2] bg-white text-slate-700 text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-2xs">
-            <i data-lucide="book-marked" class="text-primary"></i>
-            <span>SOP</span>
+            <i data-lucide="book-open" class="w-4 h-4 text-primary"></i>
+            <span>Panduan</span>
           </a>
         </div>
 

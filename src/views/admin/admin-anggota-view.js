@@ -25,7 +25,7 @@ function formatRupiah(val) {
 
 export function renderAdminAnggotaView() {
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-20 gap-4 overflow-x-hidden" id="admin-anggota-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-4 lg:pt-6 pb-20 lg:pb-10 gap-4 overflow-x-hidden" id="admin-anggota-root">
 
       <!-- TOP SEGMENTED NAVIGATION (DAFTAR ANGGOTA & VERIFIKASI DATA) -->
       <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 shadow-2xs w-full">
@@ -46,7 +46,7 @@ export function renderAdminAnggotaView() {
       <!-- ================= SECTION 1: DAFTAR ANGGOTA ================= -->
       <div id="section-members-container" class="flex flex-col gap-3.5 w-full min-w-0 ${_activeTab === 'members' ? '' : 'hidden'}">
         <!-- Search Bar -->
-        <div class="relative">
+        <div class="relative lg:max-w-md">
           <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
             <i data-lucide="search" class="w-4 h-4"></i>
           </span>
@@ -55,15 +55,15 @@ export function renderAdminAnggotaView() {
         </div>
 
         <!-- Member List Cards -->
-        <div class="flex flex-col gap-2.5 w-full" id="admin-members-container">
-          <div class="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
+        <div class="flex flex-col lg:grid lg:grid-cols-2 gap-2.5 lg:gap-3.5 w-full" id="admin-members-container">
+          <div class="lg:col-span-2 p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
             <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-primary"></i>
             <p class="text-xs">Memuat daftar anggota...</p>
           </div>
         </div>
 
         <!-- STICKY FAB STACK (EXPORT & TAMBAH ANGGOTA) -->
-        <div class="fixed bottom-20 right-4 z-40 flex flex-col items-center gap-3">
+        <div class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 flex flex-col items-center gap-3">
           <button type="button" id="btn-export-members"
             class="size-12 rounded-full bg-white text-slate-700 border border-slate-200 shadow-lg hover:bg-slate-50 hover:shadow-xl flex items-center justify-center active:scale-95 transition"
             aria-label="Export Data Anggota" title="Export Data Anggota (CSV)">
@@ -156,7 +156,7 @@ export function renderAdminAnggotaView() {
 function renderMembersListCards(members) {
   if (!members || !members.length) {
     return `
-      <div class="p-10 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
+      <div class="lg:col-span-2 p-10 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
         <i data-lucide="users" class="w-8 h-8 text-slate-300"></i>
         <p class="text-xs font-medium text-slate-500">Tidak ada data anggota ditemukan</p>
       </div>

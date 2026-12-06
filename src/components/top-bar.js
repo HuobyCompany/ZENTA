@@ -25,13 +25,13 @@ export function renderTopBar({ org, view, param }) {
   }
 
   return `
-    <header class="w-full backdrop-blur-md border-b px-4 flex items-center justify-between gap-3 shadow-xs transition-colors"
+    <header class="w-full backdrop-blur-md border-b px-4 lg:px-6 lg:rounded-t-[28px] flex items-center justify-between gap-3 shadow-xs transition-colors"
             style="min-height: calc(56px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); background-color: var(--color-header-bg, #FFFFFF); border-color: var(--color-header-border, rgba(226, 232, 240, 0.85)); color: var(--color-header-text, #0F1B3D);"
             aria-label="Bilah Atas">
       <div class="flex items-center gap-3 min-w-0 flex-1">
         ${isHome ? `
           <button type="button" id="btn-public-sidebar-toggle"
-                  class="flex items-center gap-2.5 px-2 py-1 -ml-2 rounded-full hover:bg-black/5 active:scale-95 transition min-w-0 group text-left"
+                  class="flex lg:hidden items-center gap-2.5 px-2 py-1 -ml-2 rounded-full hover:bg-black/5 active:scale-95 transition min-w-0 group text-left"
                   aria-label="Buka menu navigasi ${escapeHtml(shortName)}">
             <span class="flex items-center justify-center shrink-0 pl-1 transition-colors"
                   style="color: var(--color-header-text, #0F1B3D);">
@@ -42,6 +42,10 @@ export function renderTopBar({ org, view, param }) {
             </div>
             <span class="font-extrabold text-base truncate tracking-tight" style="color: var(--color-header-text, #0F1B3D);">${escapeHtml(shortName)}</span>
           </button>
+          <div class="hidden lg:flex items-center gap-2.5 min-w-0">
+            <span class="font-extrabold text-base truncate tracking-tight" style="color: var(--color-header-text, #0F1B3D);">Beranda</span>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background-color: var(--color-header-pill-bg, #F1F5F9); color: var(--color-header-text-muted, #64748B);">${escapeHtml(shortName)}</span>
+          </div>
         ` : `
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             <button type="button" class="size-10 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0"

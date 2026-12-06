@@ -21,16 +21,19 @@ export function renderAdminKepanitiaanView(org, { id } = {}) {
 
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-kepanitiaan-root">
-      <div class="max-w-2xl mx-auto w-full p-4 pt-4 flex flex-col gap-4 pb-16">
+      <div class="max-w-2xl lg:max-w-5xl mx-auto w-full p-4 lg:p-6 pt-4 flex flex-col gap-4 pb-16 lg:pb-10">
 
         <!-- TOP ACTIONS: DROPDOWN PROKER & TOMBOL PRESENSI -->
         <div class="flex items-center justify-between gap-2.5 flex-wrap">
-          <div class="flex-1 min-w-[200px] max-w-xs relative">
-            <select id="select-top-proker"
-              class="w-full h-9 pl-3 pr-8 rounded-xl border border-[#E6E9F2] bg-white text-xs font-bold text-slate-800 shadow-2xs focus:outline-none focus:border-primary transition cursor-pointer appearance-none">
-              <option value="">Memuat Program Kerja...</option>
-            </select>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <div class="flex-1 min-w-[220px] max-w-sm relative">
+            ${renderCustomDropdown({
+              id: 'select-top-proker',
+              value: _activeEventId ? String(_activeEventId) : '',
+              placeholder: 'Memuat Program Kerja...',
+              icon: 'bi-calendar2-event',
+              buttonClass: 'h-9 text-xs font-bold bg-white border-[#E6E9F2]',
+              options: []
+            })}
           </div>
           <a href="#/admin/kegiatan/presensi/${_activeEventId || ''}" id="btn-top-presensi"
             class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-2xs shrink-0">
@@ -50,8 +53,8 @@ export function renderAdminKepanitiaanView(org, { id } = {}) {
       </div>
 
       <!-- MODAL TAMBAH DIVISI KEPANITIAAN -->
-      <div id="modal-add-division" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] hidden flex items-end justify-center transition-opacity">
-        <div class="w-full max-w-lg bg-white rounded-t-[28px] p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh]">
+      <div id="modal-add-division" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] hidden flex items-end lg:items-center justify-center lg:p-4 transition-opacity">
+        <div class="w-full max-w-lg bg-white rounded-t-[28px] lg:rounded-[28px] p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh]">
           <div class="flex items-center justify-between pb-2 border-b border-[#E6E9F2]">
             <h3 class="text-base font-black text-slate-900">Tambah Divisi Panitia</h3>
             <button type="button" id="btn-close-division-modal" class="size-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
@@ -161,36 +164,54 @@ function populateProkerDropdown() {
   if (!select) return;
 
   if (!_eventsList.length) {
-    select.innerHTML = '<option value="">Tidak ada kegiatan/proker</option>';
+    setDropdownOptions('select-top-proker', [], '');
+    const label = select.closest('[data-custom-dropdown]')?.querySelector('.dropdown-label');
+    if (label) label.textContent = 'Tidak ada kegiatan/proker';
     return;
   }
 
-  select.innerHTML = _eventsList.map(e => {
+  const options = _eventsList.map(e => {
     const t = (e.start_time || '').slice(0, 5);
     const et = (e.end_time || '').slice(0, 5);
     const timeTxt = t ? ` ${t}${et ? ' - ' + et : ''}` : '';
-    return `
-    <option value="${e.id}" ${Number(e.id) === Number(_activeEventId) ? 'selected' : ''}>
-      ${escapeHtml(e.title || 'Kegiatan')} (${e.event_date || 'Tanpa Tanggal'}${timeTxt})
-    </option>`;
-  }).join('');
+    return {
+      value: String(e.id),
+      label: `${e.title || 'Kegiatan'} (${e.event_date || 'Tanpa Tanggal'}${timeTxt})`,
+      icon: 'bi-calendar2-event'
+    };
+  });
 
-  select.onchange = async (e) => {
-    const val = Number(e.target.value);
-    if (val && val !== _activeEventId) {
-      _activeEventId = val;
-      updateTopPresensiLink(_activeEventId);
-      window.location.hash = `#/admin/kegiatan/kepanitiaan/${_activeEventId}`;
-      await loadCommitteeData(_activeEventId);
-    }
-  };
+  const selectedVal = _activeEventId ? String(_activeEventId) : '';
+  setDropdownOptions('select-top-proker', options, selectedVal);
+
+  select.onchange = null;
+  if (!select.dataset.prokerBound) {
+    select.dataset.prokerBound = '1';
+    select.addEventListener('change', async (e) => {
+      const val = Number(e.target.value);
+      if (val && val !== _activeEventId) {
+        _activeEventId = val;
+        updateTopPresensiLink(_activeEventId);
+        window.location.hash = `#/admin/kegiatan/kepanitiaan/${_activeEventId}`;
+        await loadCommitteeData(_activeEventId);
+      }
+    });
+  }
 }
 
 function syncProkerDropdownSelection() {
-  const select = document.getElementById('select-top-proker');
-  if (select && _activeEventId) {
-    select.value = String(_activeEventId);
-  }
+  if (!_eventsList.length || !_activeEventId) return;
+  const options = _eventsList.map(e => {
+    const t = (e.start_time || '').slice(0, 5);
+    const et = (e.end_time || '').slice(0, 5);
+    const timeTxt = t ? ` ${t}${et ? ' - ' + et : ''}` : '';
+    return {
+      value: String(e.id),
+      label: `${e.title || 'Kegiatan'} (${e.event_date || 'Tanpa Tanggal'}${timeTxt})`,
+      icon: 'bi-calendar2-event'
+    };
+  });
+  setDropdownOptions('select-top-proker', options, String(_activeEventId));
 }
 
 function updateTopPresensiLink(eventId) {

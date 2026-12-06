@@ -1,32 +1,44 @@
-# ZENTA — Platform Manajemen Organisasi, Event Ticketing & Keuangan
+# ZENTA — Zone for Engagement, Network & Team Activity
 
-**ZENTA** adalah aplikasi web progresif (PWA) berbasis SPA (*Single Page Application*) dan PHP REST API + MySQL untuk manajemen organisasi kemahasiswaan/komunitas, pendaftaran & tiket event, presensi multi-metode, toko merchandise, serta pelaporan keuangan terintegrasi.
+**ZENTA** adalah platform digital terintegrasi berbasis *Progressive Web Application* (PWA) yang dirancang untuk mempermudah pengelolaan organisasi kemahasiswaan melalui satu sistem yang menghubungkan pengurus, anggota, kegiatan, dan administrasi organisasi.
+
+Proyek ini menghadirkan ekosistem terpusat untuk manajemen anggota dan kepengurusan, pengelolaan kegiatan & E-Ticket, presensi menggunakan QR Code, pengenalan wajah (Face ID) dan NFC, pengelolaan keuangan, persuratan, kewirausahaan, serta dokumentasi organisasi sehingga tata kelola menjadi lebih efektif, transparan, dan terstruktur.
 
 ---
 
-## Fitur Utama (Versi Terbaru)
+## Panduan & Daftar Fitur Lengkap
 
-### 1. Pendaftaran Event, Pembayaran 3-Mode & E-Ticket QR
-- **Terbuka untuk Anggota & Umum**: Peserta non-anggota dapat mendaftar event tanpa harus memiliki akun anggota.
-- **Event Gratis (Alur A)**: Pendaftaran otomatis disetujui dan **E-Ticket QR Code** langsung terbit seketika (dengan opsi toggle *Butuh Persetujuan Panitia* per event).
-- **Event Berbayar (3 Mode Pembayaran Organisasi)**:
-  - **WhatsApp Biasa**: Menampilkan rekening/e-wallet & QRIS organisasi, unggah bukti bayar, serta konfirmasi via WhatsApp Pengurus.
-  - **WA Business API**: Pengiriman tagihan, kwitansi, dan status E-Ticket otomatis ke WhatsApp peserta.
-  - **Payment Gateway**: Integrasi agnostik Midtrans, Xendit, Tripay, dan Duitku (QRIS, Virtual Account, E-Wallet) dengan verifikasi otomatis via *webhook*.
-- **Tombol "Tiket Saya" di Halaman Detail Event**: Peserta dapat mencari dan membuka kembali E-Ticket QR atau melanjutkan pembayaran cukup dengan memasukkan **Nomor WhatsApp / Telepon lengkap**.
+### 1. Publik & Anggota
+- **Beranda Publik, Profil & Struktur Organisasi** (`#/`, `#/tentang`, `#/struktur`, `#/kas`):
+  Wajah digital resmi organisasi yang dapat diakses tanpa login: identitas, logo, banner sampul, visi-misi, media sosial, struktur pengurus per periode, serta transparansi kas publik.
+- **Portal Anggota, KTA Digital & Presensi** (`#/masuk`, `#/anggota`, `#/anggota/kartu`, `#/anggota/absen`, `#/anggota/pengaturan`, `#/anggota/data-diri`):
+  Ruang khusus anggota untuk mengakses KTA 3D interaktif (ketuk kartu untuk membalik ke sisi QR Code), presensi mandiri (QR, Face ID, NFC), tagihan kas pribadi, rekam jejak kepanitiaan, dan pengajuan pembaruan data diri.
 
-### 2. Presensi & Gate Check-In Multi-Metode
-- **Scan QR Tiket Event**: Validasi keaslian tiket, kecocokan event, status pembayaran (`Lunas` / `Gratis`), dan pencegahan *double check-in*.
-- **Scan QR Kartu Anggota**, **Face Recognition** (`face-api.js`), **NFC / RFID**, dan input manual.
+### 2. Keuangan & Kesekretariatan
+- **Buku Kas, Kwitansi Digital & Penagihan Iuran** (`#/admin/kas`, `#/admin/kas-tagihan`, `#/admin/kas/tagihan/otomatis`, `#/admin/kas-pengaturan`):
+  Pengelolaan arus kas real-time dengan lampiran bukti dan kwitansi PDF 20 digit, penerbitan tagihan anggota (manual/jadwal otomatis), verifikasi bukti transfer, serta pengaturan 3 metode pembayaran aktif (**WhatsApp Biasa**, **WA Business API**, atau **Payment Gateway** Midtrans/Xendit/Tripay/Duitku).
+- **Kesekretariatan & Arsip Surat Masuk / Keluar** (`#/admin/surat`, `#/admin/surat/upload`):
+  Penyimpanan digital arsip surat resmi (nomor surat, perihal, tanggal, instansi pengirim/tujuan, dan lampiran PDF).
 
-### 3. Toko Merchandise & Buku Kas Organisasi
-- Katalog produk, checkout multi-item, pelacakan status pesanan (`#/order-status/:code`), dan verifikasi pembayaran 3-mode.
-- Buku Kas masuk/keluar operasional, iuran anggota otomatis, serta cetak kwitansi resmi.
+### 3. Kegiatan & SDM
+- **Manajemen Kegiatan, E-Ticket QR, Kepanitiaan & Presensi Live** (`#/admin/kegiatan`, `#/admin/kepanitiaan`, `#/admin/kegiatan/presensi/:id`, `#/kegiatan`):
+  - Mendukung pendaftaran peserta anggota maupun umum (tanpa akun), **Alur A** untuk event gratis (otomatis disetujui & QR Tiket langsung terbit, dengan opsi toggle *Butuh Persetujuan Panitia*), serta pembayaran 3-mode untuk event berbayar.
+  - Tombol **"Tiket Saya"** di halaman Detail Kegiatan untuk membuka kembali E-Ticket QR menggunakan **Nomor WhatsApp / Telepon lengkap**.
+  - Pengelolaan panitia pelaksana dan akses **Operator Scanner Panitia**, pemindai presensi multi-metode (QR Tiket Event dengan validasi lunas/gratis & anti-duplikat, QR KTA, Face ID, NFC), serta ekspor rekap absensi dan laporan keuangan event (`.xlsx` & `.csv`).
+- **Manajemen Anggota, Verifikasi Profil & Form Builder Pendaftaran** (`#/admin/anggota`, `#/admin/form-pendaftaran`, `#/gabung`):
+  Pengelolaan data induk anggota, ekspor CSV, persetujuan pengajuan perubahan profil, serta penyusunan formulir *open recruitment* dinamis.
+- **Struktur Pengurus & Manajemen Periode** (`#/admin/struktur`, `#/struktur`):
+  Hierarki kabinet, divisi/biro, jabatan, penempatan pengurus inti, dan arsip lintas periode.
 
-### 4. Ekspor Laporan Keuangan (`.xlsx` Multi-Sheet & `.csv`)
-- **Halaman Penjualan (`#/admin/pesanan`)**: Filter periode tanggal + ekspor ringkasan keuangan, metode bayar, detail transaksi, dan rekap produk terjual.
-- **Halaman Event (`#/admin/kegiatan`)**: Ekspor laporan keuangan seluruh event maupun per-event (pemasukan tiket per metode bayar, pemasukan lain, pengeluaran event, dan saldo bersih).
-- **Halaman Buku Kas (`#/admin/kas`)** & **Presensi (`#/admin/kegiatan/presensi/:id`)**: Ekspor CSV/Excel siap pakai.
+### 4. Toko & Media
+- **Toko Merchandise, Katalog Produk & Pesanan Masuk** (`#/admin/produk`, `#/admin/pesanan`, `#/market`, `#/order-status`):
+  Etalase penjualan atribut/merchandise (Ready Stock / Pre-Order), keranjang & checkout, verifikasi pembayaran 3-mode, pelacakan status pesanan, pembukuan otomatis ke Buku Kas, serta ekspor laporan keuangan penjualan (`.xlsx` multi-sheet & `.csv`).
+- **Pengumuman, Artikel Berita & Galeri Dokumentasi** (`#/admin/pengumuman`, `#/admin/artikel`, `#/admin/galeri`):
+  Publikasi pengumuman (terhubung ke lonceng notifikasi), artikel berita (Draft/Published), dan album galeri dokumentasi.
+
+### 5. Pengaturan & Sistem
+- **Pengaturan Organisasi, Tema & Hak Akses Admin (RBAC)** (`#/admin/organisasi`, `#/admin/tema`, `#/admin/users`, `#/admin/panduan`):
+  Konfigurasi identitas, kamus istilah, aktivasi fitur publik, kustomisasi palet warna & pratinjau langsung, pembagian hak akses admin per divisi (RBAC), serta halaman Panduan Sistem terpadu (`#/admin/panduan`).
 
 ---
 
@@ -43,7 +55,7 @@ Pastikan **Git**, **PHP**, dan **MySQL** (XAMPP / Laragon / Homebrew / MAMP) sud
   curl -fsSL https://raw.githubusercontent.com/HuobyCompany/ZENTA/main/install.sh | bash
   ```
 
-Installer otomatis meng-clone repository, membuat database, mengimpor `database/zenta_clean_schema.sql`, serta mengatur koneksi langsung di `api/config.php`.
+Installer otomatis meng-clone repository, membuat database, mengimpor `database/zenta_clean_schema.sql`, serta mengatur koneksi langsung di `api/config.php` (tanpa membuat `.env` atau `api/env.php`).
 
 ---
 

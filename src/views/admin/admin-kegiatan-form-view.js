@@ -18,7 +18,7 @@ export function renderAdminKegiatanFormView(org, { id = null } = {}) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-kegiatan-form-root">
       <!-- MAIN FORM CONTAINER -->
-      <div class="max-w-2xl mx-auto w-full p-4 flex flex-col gap-5 pb-6 pt-5">
+      <div class="max-w-2xl lg:max-w-4xl mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 pb-6 pt-5">
         <form id="form-admin-event" class="flex flex-col gap-5">
           <input type="hidden" id="form-event-id" value="${_editingEventId || ''}">
 

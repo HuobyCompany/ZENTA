@@ -13,7 +13,7 @@ import { refreshIcons } from '../../core/icons.js';
 export function renderAdminTagihanOtomatisView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-tagihan-otomatis-root">
-      <div class="max-w-xl mx-auto w-full p-4 flex flex-col gap-4 pb-12 pt-2">
+      <div class="max-w-xl lg:max-w-3xl mx-auto w-full p-4 lg:p-6 flex flex-col gap-4 pb-12 pt-2">
 
         <form id="form-auto-billing-schedule-page" class="flex flex-col gap-3.5">
           <input type="hidden" id="auto-sched-id" value="">

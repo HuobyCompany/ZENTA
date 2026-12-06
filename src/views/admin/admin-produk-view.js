@@ -14,7 +14,7 @@ let _productsData = { products: [] };
 export function renderAdminProdukView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-produk-root">
-      <div class="p-4 flex flex-col gap-3 pb-20">
+      <div class="p-4 lg:p-6 flex flex-col gap-3 pb-20 lg:pb-10">
         <div class="flex items-center justify-between gap-2 px-1">
           <span class="text-xs font-bold text-slate-500">
             Total <span id="count-total-products" class="text-slate-900 font-black">0</span> produk
@@ -25,8 +25,8 @@ export function renderAdminProdukView(org) {
           </a>
         </div>
 
-        <div id="produk-list-container" class="flex flex-col gap-3">
-          <div class="bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2] text-xs text-slate-400">
+        <div id="produk-list-container" class="flex flex-col lg:grid lg:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-4">
+          <div class="lg:col-span-full bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2] text-xs text-slate-400">
             Memuat katalog produk...
           </div>
         </div>
@@ -34,7 +34,7 @@ export function renderAdminProdukView(org) {
 
       <!-- STICKY FAB -->
       <a href="#/admin/produk/tambah" id="btn-add-product"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Upload Produk Baru" title="Upload Produk Baru">
         <i data-lucide="plus"></i>
       </a>
@@ -46,7 +46,7 @@ function renderProductCards() {
   const products = _productsData.products || [];
   if (!products.length) {
     return `
-      <div class="bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2]">
+      <div class="lg:col-span-full bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2]">
         <div class="size-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
           <i data-lucide="package" class="w-6 h-6"></i>
         </div>

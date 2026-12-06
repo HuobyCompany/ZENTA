@@ -109,19 +109,27 @@
     }
   </style>
 </head>
-<body class="bg-[var(--color-bg,#F6F7FB)] sm:bg-slate-200 text-slate-900 antialiased font-sans">
-  <!-- Desktop Backdrop Container (Layar lebar abu netral terpusat, mobile 100% lebar) -->
-  <div class="desktop-backdrop min-h-screen min-h-[100dvh] w-full flex justify-center bg-transparent sm:bg-slate-200 p-0 m-0">
-    <!-- Centered Mobile Shell (Max 430px, min-w-0 untuk responsive shrink) -->
-    <div class="mobile-app-shell w-full max-w-[430px] min-w-0 min-h-screen min-h-[100dvh] bg-[var(--color-bg,#F6F7FB)] text-[var(--color-text,#0F1B3D)] relative flex flex-col sm:shadow-xl" id="app-shell">
-      <!-- Sticky Top Bar -->
-      <div id="top-bar-container" class="sticky top-0 z-40 w-full min-w-0"></div>
+<body class="bg-[var(--color-bg,#F6F7FB)] sm:bg-slate-200 lg:bg-[var(--color-bg,#F6F7FB)] text-slate-900 antialiased font-sans">
+  <!-- Desktop Backdrop Container (HP < 1024px: max 430px terpusat; PC >= 1024px: Workspace 2 kolom) -->
+  <div class="desktop-backdrop min-h-screen min-h-[100dvh] w-full flex justify-center bg-transparent sm:bg-slate-200 lg:bg-[var(--color-bg,#F6F7FB)] p-0 lg:px-5 lg:py-4 m-0">
+    <div class="pc-workspace-frame w-full flex justify-center lg:max-w-[1380px] lg:items-start lg:gap-5">
+      <!-- Sidebar Persisten Khusus PC (>= 1024px) -->
+      <aside id="desktop-sidebar-container"
+             class="hidden lg:flex lg:flex-col lg:w-[276px] lg:shrink-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)] rounded-[28px] border shadow-xs overflow-hidden"
+             style="background-color: var(--color-footer-bg, #FFFFFF); border-color: var(--color-footer-border, rgba(226, 232, 240, 0.85)); color: var(--color-footer-text, #0F1B3D);"
+             aria-label="Navigasi Utama PC"></aside>
 
-      <!-- Main Dynamic Content -->
-      <main id="content-container" class="app-content min-w-0 flex-1 flex flex-col w-full"><div class="boot-loader" role="status" aria-live="polite"><span class="boot-spinner" aria-hidden="true"></span><span>Memuat…</span></div><noscript><p class="p-6 text-center">Aplikasi ini membutuhkan JavaScript. Aktifkan JavaScript di peramban Anda.</p></noscript></main>
+      <!-- Centered Mobile Shell (< 1024px max 430px; >= 1024px melebar mengisi sisa ruang) -->
+      <div class="mobile-app-shell w-full max-w-[430px] lg:max-w-none lg:flex-1 min-w-0 min-h-screen min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] bg-[var(--color-bg,#F6F7FB)] text-[var(--color-text,#0F1B3D)] relative flex flex-col sm:shadow-xl lg:shadow-xs lg:rounded-[28px] lg:border lg:border-[#E6E9F2]" id="app-shell">
+        <!-- Sticky Top Bar -->
+        <div id="top-bar-container" class="sticky top-0 z-[45] w-full min-w-0"></div>
 
-      <!-- Fixed Bottom Navigation (5 Slots) -->
-      <div id="bottom-nav-container" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50"></div>
+        <!-- Main Dynamic Content -->
+        <main id="content-container" class="app-content min-w-0 flex-1 flex flex-col w-full"><div class="boot-loader" role="status" aria-live="polite"><span class="boot-spinner" aria-hidden="true"></span><span>Memuat…</span></div><noscript><p class="p-6 text-center">Aplikasi ini membutuhkan JavaScript. Aktifkan JavaScript di peramban Anda.</p></noscript></main>
+
+        <!-- Fixed Bottom Navigation (5 Slots, hanya tampil di < 1024px) -->
+        <div id="bottom-nav-container" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 lg:hidden"></div>
+      </div>
     </div>
   </div>
 

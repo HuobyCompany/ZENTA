@@ -16,7 +16,7 @@ let _structureData = { terms: [], activeTermId: null, units: [], availableMember
 export function renderAdminStrukturView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-struktur-root">
-      <div class="p-4 flex flex-col gap-4 pb-14">
+      <div class="p-4 lg:p-6 flex flex-col gap-4 pb-14 lg:pb-10">
 
         <!-- PERIODE SWITCHER -->
         <div class="bg-white rounded-2xl p-3 border border-[#E6E9F2] shadow-2xs flex items-center justify-between gap-3">
@@ -47,7 +47,7 @@ export function renderAdminStrukturView(org) {
         </div>
 
         <!-- UNITS & POSITIONS LIST CONTAINER -->
-        <div id="units-container" class="flex flex-col gap-4">
+        <div id="units-container" class="flex flex-col lg:grid lg:grid-cols-2 lg:items-start gap-4">
           ${renderUnitsList()}
         </div>
 
@@ -55,15 +55,15 @@ export function renderAdminStrukturView(org) {
 
       <!-- STICKY FAB -->
       <button type="button" id="btn-add-unit"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Tambah ${escapeHtml(org?.labels?.division || 'Divisi')}">
         <i data-lucide="plus"></i>
       </button>
     </div>
 
     <!-- MODAL / BOTTOM SHEET TAMBAH DIVISI -->
-    <div id="modal-add-unit" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] hidden flex items-end justify-center transition-opacity">
-      <div class="w-full max-w-lg bg-white rounded-t-[28px] p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh]">
+    <div id="modal-add-unit" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] hidden flex items-end lg:items-center justify-center lg:p-4 transition-opacity">
+      <div class="w-full max-w-lg bg-white rounded-t-[28px] lg:rounded-[28px] p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh]">
         <div class="flex items-center justify-between pb-2 border-b border-[#E6E9F2]">
           <h3 class="text-base font-black text-slate-900">Tambah Kelompok / Divisi</h3>
           <button type="button" id="btn-close-unit-modal" class="size-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">

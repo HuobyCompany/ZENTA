@@ -19,7 +19,7 @@ let _activeParticipantsEventId = null;
 export function renderAdminKegiatanView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-kegiatan-root">
-      <div class="p-4 flex flex-col gap-4 pb-14">
+      <div class="p-4 lg:p-6 flex flex-col gap-4 pb-14">
         
         <!-- TOP CONTROLS & FILTER -->
         <div class="bg-white rounded-2xl p-3.5 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">
@@ -53,8 +53,8 @@ export function renderAdminKegiatanView(org) {
         </div>
 
         <!-- EVENTS LIST CONTAINER -->
-        <div class="flex flex-col gap-3" id="admin-events-container">
-          <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+        <div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4" id="admin-events-container">
+          <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
             <i data-lucide="loader-2" class="animate-spin text-2xl mx-auto mb-2 text-primary"></i>
             <p class="text-xs font-medium">Memuat daftar kegiatan...</p>
           </div>
@@ -63,7 +63,7 @@ export function renderAdminKegiatanView(org) {
       </div>
 
       <!-- MODAL KELOLA PANITIA PROKER -->
-      <div id="modal-manage-committee" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div id="modal-manage-committee" class="hidden fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl border border-[#E6E9F2] w-full max-w-xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] my-auto">
           <div class="p-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50">
             <div class="min-w-0">
@@ -123,7 +123,7 @@ export function renderAdminKegiatanView(org) {
       </div>
 
       <!-- MODAL KELOLA PESERTA, VERIFIKASI BAYAR & KEUANGAN EVENT -->
-      <div id="modal-event-participants" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div id="modal-event-participants" class="hidden fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl border border-[#E6E9F2] w-full max-w-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] my-auto">
           <div class="p-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50 gap-2">
             <div class="min-w-0">
@@ -155,7 +155,7 @@ export function renderAdminKegiatanView(org) {
 
       <!-- STICKY FAB -->
       <a href="#/admin/kegiatan/tambah" id="btn-fab-add"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Tambah Kegiatan" title="Tambah Kegiatan">
         <i data-lucide="plus"></i>
       </a>
@@ -166,7 +166,7 @@ export function renderAdminKegiatanView(org) {
 function renderEventsListCards(events) {
   if (!events || !events.length) {
     return `
-      <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+      <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
         <i data-lucide="calendar" class="text-3xl"></i>
         <p class="text-[13px] font-medium mt-2">Belum ada kegiatan yang dibuat</p>
       </div>

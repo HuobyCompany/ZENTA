@@ -45,7 +45,7 @@ export function renderMemberAbsenView(org) {
   const myQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${qrData}&color=1e293b`;
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-4 pb-6 gap-5" id="member-absen-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-4 lg:pt-6 pb-6 gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:max-w-5xl lg:mx-auto" id="member-absen-root">
 
       <!-- KARTU QR PRESENSI PRIBADI -->
       <div class="w-full bg-white rounded-[24px] border border-[#E6E9F2] p-6 shadow-xs flex flex-col items-center text-center gap-4">
@@ -75,8 +75,8 @@ export function renderMemberAbsenView(org) {
     </div>
 
     <!-- MODAL ENROLLMENT WAJAH -->
-    <div id="modal-face-enroll" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[80] hidden flex items-end justify-center">
-      <div class="w-full max-w-lg bg-white rounded-t-[28px] pb-8 pt-5 px-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh]">
+    <div id="modal-face-enroll" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[80] hidden flex items-end lg:items-center justify-center lg:p-4">
+      <div class="w-full max-w-lg bg-white rounded-t-[28px] lg:rounded-[28px] pb-8 lg:pb-6 pt-5 px-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh]">
 
         <div class="flex items-center justify-between">
           <h3 class="font-extrabold text-slate-900 text-base">Daftarkan Wajah</h3>
@@ -128,8 +128,8 @@ export function renderMemberAbsenView(org) {
     </div>
 
     <!-- MODAL SELF-SCAN WAJAH -->
-    <div id="modal-face-selfscan" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[80] hidden flex items-end justify-center">
-      <div class="w-full max-w-lg bg-white rounded-t-[28px] pb-8 pt-5 px-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh]">
+    <div id="modal-face-selfscan" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[80] hidden flex items-end lg:items-center justify-center lg:p-4">
+      <div class="w-full max-w-lg bg-white rounded-t-[28px] lg:rounded-[28px] pb-8 lg:pb-6 pt-5 px-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh]">
 
         <div class="flex items-center justify-between">
           <h3 class="font-extrabold text-slate-900 text-base">Scan Wajah Mandiri</h3>

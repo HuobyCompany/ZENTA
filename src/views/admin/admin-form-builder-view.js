@@ -129,7 +129,7 @@ export function renderAdminFormBuilderView() {
       </div>
 
       <!-- MAIN TAB CONTENT AREA -->
-      <div class="w-full px-4 pt-4 flex flex-col gap-4" id="form-tab-container">
+      <div class="w-full px-4 pt-4 flex flex-col gap-4 lg:max-w-4xl lg:mx-auto" id="form-tab-container">
         <!-- Content will be rendered dynamically based on active tab -->
         <div class="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
           <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-primary"></i>
@@ -138,7 +138,7 @@ export function renderAdminFormBuilderView() {
       </div>
 
       <!-- FLOATING SAVE BUTTON (STICKY DI BAWAH KANAN) -->
-      <div id="builder-floating-bar" class="${_activeTab === 'questions' ? 'flex' : 'hidden'} fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[430px] px-4 pointer-events-none justify-end z-30">
+      <div id="builder-floating-bar" class="${_activeTab === 'questions' ? 'flex' : 'hidden'} fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[430px] lg:left-auto lg:right-8 lg:translate-x-0 lg:w-auto lg:max-w-none px-4 pointer-events-none justify-end z-30">
         <button type="button" id="btn-save-form"
           class="pointer-events-auto h-12 px-5 rounded-full bg-primary hover:bg-primary/90 text-primary-contrast shadow-xl hover:shadow-2xl active:scale-95 flex items-center gap-2 transition cursor-pointer font-bold text-sm"
           title="Simpan Perubahan Formulir">
@@ -148,7 +148,7 @@ export function renderAdminFormBuilderView() {
       </div>
 
       <!-- MODAL DETAIL JAWABAN INDIVIDU -->
-      <div id="modal-submission-detail" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div id="modal-submission-detail" class="hidden fixed inset-0 z-[80] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto" id="modal-submission-content">
           <!-- Populated by JS -->
         </div>
@@ -1006,7 +1006,7 @@ function renderActiveTab() {
 
   if (floatingBar) {
     floatingBar.className = _activeTab === 'questions'
-      ? 'flex fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[430px] px-4 pointer-events-none justify-end z-30'
+      ? 'flex fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[430px] lg:left-auto lg:right-8 lg:translate-x-0 lg:w-auto lg:max-w-none px-4 pointer-events-none justify-end z-30'
       : 'hidden';
   }
 

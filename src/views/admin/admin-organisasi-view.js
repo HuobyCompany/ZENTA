@@ -9,9 +9,33 @@ import { updateFavicon } from '../../core/theme-engine.js';
 import { showToast } from '../../components/toast.js';
 import { refreshIcons } from '../../core/icons.js';
 
+const SOCIAL_TEMPLATES = [
+  { key: 'instagram', label: 'Instagram', placeholder: '@bem_official atau https://instagram.com/...', type: 'text', isColumn: true },
+  { key: 'tiktok', label: 'TikTok', placeholder: '@bem_official atau https://tiktok.com/@...', type: 'text', isColumn: true },
+  { key: 'youtube', label: 'YouTube', placeholder: '@bem_official atau https://youtube.com/...', type: 'text', isColumn: true },
+  { key: 'twitter', label: 'X (Twitter)', placeholder: '@bem_official atau https://x.com/...', type: 'text', isColumn: false },
+  { key: 'threads', label: 'Threads', placeholder: '@bem_official atau https://threads.net/@...', type: 'text', isColumn: false },
+  { key: 'facebook', label: 'Facebook', placeholder: 'bem_official atau https://facebook.com/...', type: 'text', isColumn: true },
+  { key: 'whatsapp_channel', label: 'Saluran WhatsApp', placeholder: 'https://whatsapp.com/channel/...', type: 'url', isColumn: false },
+  { key: 'telegram', label: 'Telegram', placeholder: '@bem_official atau https://t.me/...', type: 'text', isColumn: false },
+  { key: 'line', label: 'LINE Official', placeholder: '@bem_official atau https://line.me/...', type: 'text', isColumn: false },
+  { key: 'linkedin', label: 'LinkedIn', placeholder: 'nama-organisasi atau https://linkedin.com/company/...', type: 'text', isColumn: true },
+  { key: 'spotify', label: 'Spotify / Podcast', placeholder: 'https://open.spotify.com/show/...', type: 'url', isColumn: false },
+  { key: 'discord', label: 'Discord Server', placeholder: 'https://discord.gg/...', type: 'url', isColumn: false },
+  { key: 'github', label: 'GitHub', placeholder: 'bem-org atau https://github.com/...', type: 'text', isColumn: false },
+  { key: 'website', label: 'Website Resmi', placeholder: 'https://ormawa.id', type: 'url', isColumn: true }
+];
+
+function cleanEditorText(val) {
+  const s = String(val || '').trim();
+  const stripped = s.replace(/<[^>]*>/g, '').trim();
+  return stripped ? s.replace(/<\/?p>/gi, '').replace(/<br\s*\/?>/gi, '\n').trim() : '';
+}
+
 export function renderAdminOrganisasiView(org) {
   const meta = org?.meta || {};
   const labels = org?.labels || {};
+  const extraSocials = labels?.socials || {};
   const features = org?.features || {};
 
   const featureList = [
@@ -29,7 +53,7 @@ export function renderAdminOrganisasiView(org) {
   const currentLogo = meta.logo || '';
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-8 gap-5" id="admin-organisasi-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-6 pt-4 lg:pt-6 pb-8 gap-5 lg:max-w-4xl lg:mx-auto" id="admin-organisasi-root">
       
       <form id="form-org-settings" class="flex flex-col gap-5">
 
@@ -78,13 +102,13 @@ export function renderAdminOrganisasiView(org) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-[12px] font-bold text-slate-700 mb-1">Visi Organisasi</label>
-                <textarea id="org-vision" rows="2" placeholder="Visi organisasi..."
-                  class="w-full p-3 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">${escapeHtml(meta.vision || '')}</textarea>
+                <textarea id="org-vision" rows="3" placeholder="Visi organisasi..."
+                  class="w-full p-3 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">${escapeHtml(cleanEditorText(meta.vision))}</textarea>
               </div>
               <div>
-                <label class="block text-[12px] font-bold text-slate-700 mb-1">Misi Organisasi</label>
-                <textarea id="org-mission" rows="2" placeholder="Misi organisasi..."
-                  class="w-full p-3 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">${escapeHtml(meta.mission || '')}</textarea>
+                <label class="block text-[12px] font-bold text-slate-700 mb-1">Misi Organisasi (pisahkan per baris)</label>
+                <textarea id="org-mission" rows="3" placeholder="Misi 1&#10;Misi 2&#10;Misi 3"
+                  class="w-full p-3 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">${escapeHtml(cleanEditorText(meta.mission))}</textarea>
               </div>
             </div>
 
@@ -107,16 +131,22 @@ export function renderAdminOrganisasiView(org) {
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[12px] font-bold text-slate-700 mb-1">Instagram (@username)</label>
-                <input type="text" id="org-instagram" value="${escapeHtml(meta.instagram || '')}" placeholder="@bem_official"
-                  class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">
+            <div class="pt-3 border-t border-[#E6E9F2] flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[12px] font-extrabold uppercase tracking-wider text-slate-500">Media Sosial &amp; Website Resmi</span>
+                <span class="text-[11px] text-slate-400 font-medium">Hanya kanal yang diisi yang tampil di halaman publik</span>
               </div>
-              <div>
-                <label class="block text-[12px] font-bold text-slate-700 mb-1">Website Resmi</label>
-                <input type="url" id="org-website" value="${escapeHtml(meta.website || '')}" placeholder="https://ormawa.id"
-                  class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${SOCIAL_TEMPLATES.map(tpl => {
+                  const val = tpl.isColumn ? (meta[tpl.key] || '') : (extraSocials[tpl.key] || meta[tpl.key] || '');
+                  return `
+                    <div>
+                      <label class="block text-[12px] font-bold text-slate-700 mb-1" for="org-social-${tpl.key}">${escapeHtml(tpl.label)}</label>
+                      <input type="${tpl.type}" id="org-social-${tpl.key}" value="${escapeHtml(val)}" placeholder="${escapeHtml(tpl.placeholder)}"
+                        class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary">
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
 
@@ -686,8 +716,23 @@ export function attachAdminOrganisasiListeners(org = null) {
     const email = document.getElementById('org-email')?.value.trim();
     const phone = document.getElementById('org-phone')?.value.trim();
     const address = document.getElementById('org-address')?.value.trim();
-    const instagram = document.getElementById('org-instagram')?.value.trim();
-    const website = document.getElementById('org-website')?.value.trim();
+    const socialValues = {};
+    const extraSocialsPayload = {};
+    SOCIAL_TEMPLATES.forEach(tpl => {
+      const v = document.getElementById(`org-social-${tpl.key}`)?.value.trim() || '';
+      if (tpl.isColumn) {
+        socialValues[tpl.key] = v;
+      } else if (v) {
+        extraSocialsPayload[tpl.key] = v;
+      }
+    });
+
+    const instagram = socialValues.instagram || '';
+    const tiktok = socialValues.tiktok || '';
+    const youtube = socialValues.youtube || '';
+    const linkedin = socialValues.linkedin || '';
+    const facebook = socialValues.facebook || '';
+    const website = socialValues.website || '';
 
     const logo = orgLogoInput?.value.trim() || '';
     const banner = orgBannerInput?.value.trim() || '';
@@ -702,6 +747,7 @@ export function attachAdminOrganisasiListeners(org = null) {
       faculties,
       majors,
       faculty_majors,
+      socials: extraSocialsPayload,
       member: document.getElementById('label-member')?.value.trim() || 'Anggota',
       division: document.getElementById('label-division')?.value.trim() || 'Divisi',
       leadership: document.getElementById('label-leadership')?.value.trim() || 'Pengurus',
@@ -737,6 +783,10 @@ export function attachAdminOrganisasiListeners(org = null) {
       whatsapp: phone,
       address,
       instagram,
+      tiktok,
+      youtube,
+      linkedin,
+      facebook,
       website,
       labels,
       features

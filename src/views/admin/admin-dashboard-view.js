@@ -72,6 +72,7 @@ export function renderAdminDashboardView(org) {
         { href: '#/admin/organisasi', icon: 'sliders', label: 'Profil Organisasi', feature: 'admin_users' },
         { href: '#/admin/tema', icon: 'palette', label: 'Tema & Tampilan', feature: 'admin_users' },
         { href: '#/admin/users', icon: 'user-cog', label: 'Kelola Admin & Hak Akses', feature: 'admin_users' },
+        { href: '#/admin/panduan', icon: 'book-open', label: 'Panduan Sistem ZENTA', feature: null },
       ]
     },
   ];
@@ -94,7 +95,7 @@ export function renderAdminDashboardView(org) {
   const todayStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-8 gap-4 bg-[var(--color-bg,#F6F7FB)]" id="admin-dashboard-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-4 lg:pt-6 pb-8 lg:pb-10 gap-4 lg:gap-6 bg-[var(--color-bg,#F6F7FB)]" id="admin-dashboard-root">
       
       <!-- 1. HERO CARD GRADIEN DINAMIS (TANPA EMBEL-EMBEL) -->
       <div class="relative overflow-hidden rounded-[24px] p-5 shadow-md flex flex-col gap-4 text-primary-contrast"
@@ -135,7 +136,7 @@ export function renderAdminDashboardView(org) {
       </div>
 
       <!-- 2. RINGKASAN AKTIVITAS LANGSUNG (KPI PULSE) -->
-      <div class="grid grid-cols-2 gap-2.5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3.5">
         <a href="#/admin/anggota" class="bg-white rounded-2xl p-3.5 border border-[#E6E9F2] shadow-2xs hover:border-primary/40 active:scale-[0.98] transition flex items-center justify-between gap-2">
           <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Anggota Aktif</span>
@@ -184,7 +185,7 @@ export function renderAdminDashboardView(org) {
           </span>
         </div>
 
-        <div id="action-center-list" class="flex flex-col gap-2">
+        <div id="action-center-list" class="flex flex-col lg:grid lg:grid-cols-2 gap-2 lg:gap-3">
           <!-- Diisi secara dinamis via JS -->
         </div>
       </div>
@@ -194,7 +195,7 @@ export function renderAdminDashboardView(org) {
         ${groups.map(g => `
           <div>
             <div class="text-xs font-bold uppercase tracking-wider mb-2 px-1" style="color: var(--color-bg-text-muted, #94A3B8);">${g.label}</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-3">
               ${g.items.map(item => `
                 <a href="${item.href}" class="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-primary/40 active:scale-[0.98] transition group">
                   <div class="w-6 h-6 flex items-center justify-center shrink-0 transition-colors"
@@ -213,7 +214,7 @@ export function renderAdminDashboardView(org) {
       </div>
 
       <!-- MODAL PREVIEW BUKTI PEMBAYARAN -->
-      <div id="modal-preview-proof" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div id="modal-preview-proof" class="hidden fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-4 flex flex-col gap-3 shadow-xl">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-slate-900">Bukti Transfer</h4>

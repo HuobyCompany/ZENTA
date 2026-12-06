@@ -25,7 +25,7 @@ let _billingState = {
 export function renderAdminTagihanView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-tagihan-root">
-      <div class="max-w-4xl mx-auto w-full p-4 flex flex-col gap-4 pb-24 pt-4">
+      <div class="max-w-4xl lg:max-w-none mx-auto w-full p-4 lg:p-6 flex flex-col gap-4 pb-24 lg:pb-10 pt-4 lg:pt-6">
         
         <!-- TOOLBAR -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -87,7 +87,7 @@ export function renderAdminTagihanView(org) {
       </div>
 
       <!-- MODAL ATUR TAGIHAN KAS OTOMATIS BERKALA -->
-      <div id="modal-auto-billing" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+      <div id="modal-auto-billing" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl w-full max-w-lg shadow-xl border border-[#E6E9F2] overflow-hidden flex flex-col max-h-[90vh]">
           <div class="px-5 py-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50">
             <div class="flex items-center gap-2.5">
@@ -219,7 +219,7 @@ export function renderAdminTagihanView(org) {
       </div>
 
       <!-- MODAL TINJAU BUKTI PEMBAYARAN ANGGOTA -->
-      <div id="modal-verify-proof" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+      <div id="modal-verify-proof" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-[#E6E9F2] overflow-hidden flex flex-col max-h-[90vh]">
           <div class="px-5 py-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50">
             <h3 class="text-sm font-black text-slate-900">Verifikasi Bukti Transfer Anggota</h3>
@@ -262,7 +262,7 @@ export function renderAdminTagihanView(org) {
       </div>
 
       <!-- MODAL CATAT PELUNASAN MANUAL / TUNAI OLEH ADMIN -->
-      <div id="modal-admin-pay-bill" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+      <div id="modal-admin-pay-bill" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-[#E6E9F2] overflow-hidden flex flex-col max-h-[90vh]">
           <div class="px-5 py-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50">
             <h3 class="text-sm font-black text-slate-900">Catat Pelunasan Tagihan</h3>
@@ -316,7 +316,7 @@ export function renderAdminTagihanView(org) {
       </div>
 
       <!-- MODAL EDIT TAGIHAN -->
-      <div id="modal-admin-edit-bill" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+      <div id="modal-admin-edit-bill" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-[#E6E9F2] overflow-hidden flex flex-col max-h-[90vh]">
           <div class="px-5 py-4 border-b border-[#E6E9F2] flex items-center justify-between bg-slate-50">
             <h3 class="text-sm font-black text-slate-900">Edit Detail Tagihan</h3>

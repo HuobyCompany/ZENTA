@@ -20,14 +20,14 @@ export function renderMemberSettingsView(org) {
     if (raw) notifPrefs = { ...notifPrefs, ...JSON.parse(raw) };
   } catch {}
 
-  // Cek apakah Face ID / Passkey sudah terdaftar
-  const isPasskeyEnrolled = !!(member.face_enrolled_at || member.passkey_enrolled_at || member.biometric_enrolled_at);
-  const passkeyBadge = isPasskeyEnrolled
+  // Cek apakah Face ID / Biometrik sudah terdaftar
+  const isFaceEnrolled = !!(member.face_enrolled_at || member.passkey_enrolled_at || member.biometric_enrolled_at);
+  const biometricBadge = isFaceEnrolled
     ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Aktif</span>`
-    : `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-500 border border-slate-200">Segera Hadir</span>`;
+    : `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[var(--color-primary-10)] text-primary border border-primary/20">Atur Face ID</span>`;
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-4 pb-6 gap-5" id="member-settings-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-4 lg:pt-6 pb-6 gap-5 lg:max-w-3xl lg:mx-auto" id="member-settings-root">
 
       <!-- KELOMPOK KEAMANAN -->
       <div>
@@ -52,14 +52,17 @@ export function renderMemberSettingsView(org) {
             class="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition text-left cursor-pointer">
             <div class="flex items-center gap-3">
               <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
-                <i data-lucide="fingerprint"></i>
+                <i data-lucide="scan-face"></i>
               </div>
               <div>
-                <div class="text-[14px] font-bold text-slate-900">Passkey / Biometrik</div>
-                <div class="text-[12px] text-slate-500">Sidik jari atau Face ID perangkat</div>
+                <div class="text-[14px] font-bold text-slate-900">Biometrik (Face ID)</div>
+                <div class="text-[12px] text-slate-500">Pengaturan Face ID untuk presensi kegiatan</div>
               </div>
             </div>
-            ${passkeyBadge}
+            <div class="flex items-center gap-2 shrink-0">
+              ${biometricBadge}
+              <i data-lucide="chevron-right" class="text-slate-400 text-sm"></i>
+            </div>
           </button>
 
         </div>
@@ -162,24 +165,7 @@ export function attachMemberSettingsListeners() {
   });
 
   document.getElementById('btn-manage-passkey')?.addEventListener('click', () => {
-    bottomSheet.open({
-      title: 'Passkey & Biometrik',
-      content: `
-        <div class="flex flex-col items-center text-center gap-3 py-3 text-slate-800">
-          <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <i data-lucide="fingerprint" class="w-7 h-7"></i>
-          </div>
-          <h3 class="text-base font-black text-slate-900">Autentikasi Biometrik</h3>
-          <p class="text-[13px] text-slate-600 leading-relaxed max-w-xs">
-            Dukungan WebAuthn (Touch ID, Face ID, & Windows Hello) sedang dipersiapkan agar Anda dapat masuk instan tanpa perlu mengingat nomor PIN.
-          </p>
-          <button type="button" onclick="document.querySelector('#bottom-sheet-overlay')?.click()"
-            class="w-full h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[13px] mt-2 transition">
-            Saya Mengerti
-          </button>
-        </div>
-      `
-    });
+    window.location.hash = '#/anggota/absen';
   });
 
   // Listener simpan preferensi notifikasi

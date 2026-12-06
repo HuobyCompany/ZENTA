@@ -14,7 +14,7 @@ export function renderPersonCard({ member, divisionId = '', mode = 'grid' }) {
 
   if (mode === 'carousel') {
     return `
-      <div class="card-person-item shrink-0 w-[150px] bg-white rounded-[20px] p-3.5 border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all flex flex-col items-center text-center cursor-pointer active:scale-95 snap-start"
+      <div class="card-person-item shrink-0 w-[150px] lg:w-full bg-white rounded-[20px] p-3.5 border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all flex flex-col items-center text-center cursor-pointer active:scale-95 snap-start"
            data-member-id="${escapeHtml(member.id || '')}"
            data-division-id="${escapeHtml(divisionId)}"
            role="button"

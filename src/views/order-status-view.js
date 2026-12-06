@@ -15,12 +15,12 @@ export function renderOrderStatusView(org, orderCodeFromUrl = '') {
   const shortName = org?.meta?.shortName || org?.meta?.name || 'Ormawa';
 
   return `
-    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] flex-1 pb-6" id="order-status-root">
+    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] flex-1 pb-6 lg:pb-10" id="order-status-root">
 
-      <div class="p-4 max-w-lg mx-auto w-full flex flex-col gap-4 pt-4">
+      <div class="p-4 lg:p-7 max-w-lg lg:max-w-5xl mx-auto w-full flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start gap-4 pt-4">
 
         <!-- SEARCH BOX CARD -->
-        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col gap-3">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col gap-3 lg:col-span-5 lg:sticky lg:top-20">
           <div class="flex items-center gap-2.5">
             <div class="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <i data-lucide="package-search" class="w-5 h-5"></i>
@@ -53,7 +53,7 @@ export function renderOrderStatusView(org, orderCodeFromUrl = '') {
         </div>
 
         <!-- RESULT CONTAINER -->
-        <div id="order-search-result-wrap" class="flex flex-col gap-4">
+        <div id="order-search-result-wrap" class="flex flex-col gap-4 lg:col-span-7">
           <!-- Filled dynamically via JS -->
           <div id="order-search-placeholder" class="bg-white rounded-2xl p-8 text-center border border-[#E6E9F2]">
             <div class="size-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">

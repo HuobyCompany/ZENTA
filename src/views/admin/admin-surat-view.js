@@ -19,7 +19,7 @@ export function renderAdminSuratView(org) {
 
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-surat-root">
-      <div class="p-4 flex flex-col gap-4 pb-14">
+      <div class="p-4 lg:p-6 flex flex-col gap-4 pb-14 lg:pb-10">
         
         <!-- CATEGORY STAT CARDS (3 Kolom Sejajar Sesuai Pola Referensi) -->
         <div class="grid grid-cols-3 gap-2">
@@ -61,7 +61,7 @@ export function renderAdminSuratView(org) {
         </div>
 
         <!-- SEARCH BAR -->
-        <div class="relative">
+        <div class="relative lg:max-w-md">
           <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
           <input type="text" id="letter-search-input" value="${escapeHtml(_searchQuery)}"
             placeholder="Cari perihal, nomor surat, instansi..."
@@ -69,7 +69,7 @@ export function renderAdminSuratView(org) {
         </div>
 
         <!-- DAFTAR SURAT -->
-        <div class="flex flex-col gap-2.5" id="letters-list-container">
+        <div class="flex flex-col lg:grid lg:grid-cols-2 gap-2.5 lg:gap-3.5" id="letters-list-container">
           ${renderLettersList()}
         </div>
 
@@ -77,7 +77,7 @@ export function renderAdminSuratView(org) {
 
       <!-- STICKY FAB -->
       <a href="#/admin/surat/upload" id="btn-fab-add"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Upload Surat">
         <i data-lucide="upload-cloud"></i>
       </a>

@@ -210,6 +210,12 @@ export function getAdminPages(org = null) {
       icon: 'palette',
       feature: 'admin_users'
     },
+    'admin-panduan': {
+      title: 'Panduan Penggunaan Sistem',
+      shortTitle: 'Panduan Sistem',
+      icon: 'book-open',
+      feature: null
+    },
     'admin-notifikasi': {
       title: 'Notifikasi Pengurus',
       shortTitle: 'Notifikasi',
@@ -267,7 +273,7 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
   };
 
   return `
-    <header class="w-full h-14 backdrop-blur-md border-b px-4 flex items-center justify-between gap-3 shadow-xs sticky top-0 z-30 transition-colors"
+    <header class="w-full h-14 backdrop-blur-md border-b px-4 lg:px-6 lg:rounded-t-[28px] flex items-center justify-between gap-3 shadow-xs sticky top-0 z-30 transition-colors"
             style="background-color: var(--color-header-bg, #FFFFFF); border-color: var(--color-header-border, #E2E8F0); padding-top: env(safe-area-inset-top, 0px);">
       <div class="flex items-center gap-2.5 min-w-0">
         ${backUrl ? `
@@ -279,7 +285,7 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
           </a>
         ` : `
           <button type="button" id="btn-admin-drawer-toggle"
-            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0"
+            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex lg:hidden items-center justify-center transition shrink-0"
             style="color: var(--color-header-text, #0F172A);"
             aria-label="Menu Admin">
             <i data-lucide="menu" class="w-5 h-5"></i>
@@ -364,12 +370,6 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
             ${renderDrawerItem('#/admin/kas', pages['admin-kas'].icon, 'Buku Kas & Kwitansi')}
             ${renderDrawerItem('#/admin/kas-tagihan', pages['admin-kas-tagihan'].icon, pages['admin-kas-tagihan'].shortTitle)}
             ${renderDrawerItem('#/admin/kas-pengaturan', pages['admin-kas-pengaturan'].icon, pages['admin-kas-pengaturan'].shortTitle)}
-            <button type="button" id="btn-drawer-sop-kas"
-              class="shrink-0 w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13px] font-bold transition-all active:scale-[0.98] text-left"
-              style="color: var(--color-footer-text, #0F1B3D);">
-              <i data-lucide="book-open" class="w-4 h-4 shrink-0" style="color: var(--color-footer-text-muted, #64748B);"></i>
-              <span class="truncate">SOP Kas</span>
-            </button>
           </div>
         ` : ''}
 
@@ -417,6 +417,7 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
         ` : ''}
 
         <div class="flex flex-col gap-1 pt-2 border-t" style="border-color: var(--color-footer-border, rgba(226, 232, 240, 0.7));">
+          ${renderDrawerItem('#/admin/panduan', pages['admin-panduan'].icon, pages['admin-panduan'].shortTitle)}
           ${renderDrawerItem('#/', 'globe', 'Kembali ke Web Publik')}
         </div>
       </div>
@@ -432,26 +433,6 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
       </div>
 
     </aside>
-
-    <!-- MODAL SOP KAS CEPAT -->
-    <div id="modal-sop-kas" class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-      <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-slate-200 p-5 flex flex-col gap-3">
-        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-          <div class="flex items-center gap-2">
-            <i data-lucide="book-open" class="w-5 h-5 text-primary"></i>
-            <h3 class="text-sm font-bold text-slate-900">SOP Pembukuan Kas</h3>
-          </div>
-          <button type="button" id="btn-close-sop-kas" class="p-1 rounded-lg text-slate-400 hover:text-slate-600">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-        <div class="text-xs text-slate-600 leading-relaxed flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-          <p><strong>1. Pencatatan Real-time:</strong> Setiap pengeluaran atau pemasukan wajib dicatat segera setelah transaksi terjadi.</p>
-          <p><strong>2. Bukti Sah:</strong> Lampirkan nota atau bukti transfer pada transaksi untuk verifikasi audit.</p>
-          <p><strong>3. Kwitansi Digital:</strong> Setiap pembayaran yang sah dapat diterbitkan tanda terima PDF digital secara otomatis.</p>
-        </div>
-      </div>
-    </div>
   `;
 }
 
@@ -556,6 +537,10 @@ export function attachAdminShellListeners() {
 
   const openDrawer = () => {
     lock();
+    if (topBar) {
+      topBar.classList.remove('z-[45]', 'z-40');
+      topBar.classList.add('z-[90]');
+    }
     const nav = getBottomNav();
     if (nav) {
       nav.classList.add('pointer-events-none');
@@ -578,6 +563,10 @@ export function attachAdminShellListeners() {
     drawer?.classList.add('-translate-x-[120%]');
     setTimeout(() => {
       overlay?.classList.add('hidden');
+      if (topBar) {
+        topBar.classList.remove('z-[90]', 'z-40');
+        topBar.classList.add('z-[45]');
+      }
       const nav = getBottomNav();
       if (nav) {
         nav.classList.remove('pointer-events-none');
@@ -612,19 +601,6 @@ export function attachAdminShellListeners() {
       .catch(() => {});
   }
 
-  const sopModal = document.getElementById('modal-sop-kas');
-  document.getElementById('btn-drawer-sop-kas')?.addEventListener('click', () => {
-    closeDrawer();
-    sopModal?.classList.remove('hidden');
-    refreshIcons(sopModal);
-  });
-  document.getElementById('btn-close-sop-kas')?.addEventListener('click', () => {
-    sopModal?.classList.add('hidden');
-  });
-  sopModal?.addEventListener('click', (e) => {
-    if (e.target === sopModal) sopModal.classList.add('hidden');
-  });
-
   drawer?.querySelectorAll('a').forEach(link => {
     link.addEventListener('click', () => {
       closeDrawer();
@@ -635,10 +611,142 @@ export function attachAdminShellListeners() {
     await adminAuth.logout();
     unlock();
     if (topBar) {
-      topBar.classList.remove('z-[90]');
-      topBar.classList.add('z-40');
+      topBar.classList.remove('z-[90]', 'z-40');
+      topBar.classList.add('z-[45]');
     }
     getBottomNav()?.classList.remove('pointer-events-none');
+    window.location.replace(window.location.pathname + window.location.search + '#/masuk');
+  });
+}
+
+/**
+ * Sidebar Admin Persisten Khusus PC (>= 1024px)
+ */
+export function renderAdminDesktopSidebar(org = null) {
+  const admin = adminAuth.getAdmin();
+  const initials = getInitials(admin?.name || 'Admin');
+  const shortName = org?.meta?.shortName || 'Ormawa';
+  const pages = getAdminPages(org);
+
+  const canAccess = (feature) => {
+    if (!admin) return false;
+    return Array.isArray(admin.permissions) && admin.permissions.includes(feature);
+  };
+
+  return `
+    <div class="flex flex-col h-full w-full overflow-hidden">
+      <!-- Header -->
+      <div class="p-4 border-b shrink-0 flex flex-col gap-3"
+           style="border-color: var(--color-footer-border, rgba(226, 232, 240, 0.7));">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-full bg-primary text-primary-contrast flex items-center justify-center font-black text-xs shrink-0 shadow-xs overflow-hidden">
+            ${org?.meta?.logo ? `<img src="${escapeHtml(org.meta.logo)}" alt="Logo" class="w-full h-full object-cover">` : `<i data-lucide="shield-alert" class="w-4 h-4"></i>`}
+          </div>
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm truncate leading-tight" style="color: var(--color-footer-text, #0F1B3D);">Admin Portal</div>
+            <div class="text-[11px] truncate font-medium mt-0.5" style="color: var(--color-footer-text-muted, #64748B);">${escapeHtml(shortName)}</div>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-2xl border flex items-center gap-2.5"
+             style="background-color: var(--color-footer-active-bg, rgba(148,163,184,0.08)); border-color: var(--color-footer-border, rgba(226, 232, 240, 0.7));">
+          <div class="size-8 rounded-full bg-primary text-primary-contrast flex items-center justify-center font-black text-xs shrink-0">
+            ${initials}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[12px] font-bold truncate leading-tight" style="color: var(--color-footer-text, #0F1B3D);">${escapeHtml(admin?.name || 'Admin')}</div>
+            <div class="text-[11px] truncate" style="color: var(--color-footer-text-muted, #64748B);">${escapeHtml(admin?.isCommitteeAdmin ? (admin.committeeRole || 'Panitia') : (admin?.email || ''))}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nav Items (RBAC Filtered) -->
+      <div data-sidebar-scroll class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          ${renderDrawerItem('#/admin', pages['admin-dashboard'].icon, pages['admin-dashboard'].shortTitle)}
+        </div>
+
+        ${canAccess('surat') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Kesekretariatan</span>
+            ${renderDrawerItem('#/admin/surat', pages['admin-surat'].icon, pages['admin-surat'].shortTitle)}
+          </div>
+        ` : ''}
+
+        ${canAccess('kas') || canAccess('iuran') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Keuangan</span>
+            ${renderDrawerItem('#/admin/kas', pages['admin-kas'].icon, 'Buku Kas & Kwitansi')}
+            ${renderDrawerItem('#/admin/kas-tagihan', pages['admin-kas-tagihan'].icon, pages['admin-kas-tagihan'].shortTitle)}
+            ${renderDrawerItem('#/admin/kas-pengaturan', pages['admin-kas-pengaturan'].icon, pages['admin-kas-pengaturan'].shortTitle)}
+          </div>
+        ` : ''}
+
+        ${canAccess('kegiatan') || canAccess('kepanitiaan') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Manajemen Event</span>
+            ${renderDrawerItem('#/admin/kegiatan', pages['admin-kegiatan'].icon, pages['admin-kegiatan'].shortTitle)}
+            ${renderDrawerItem('#/admin/kepanitiaan', pages['admin-kepanitiaan'].icon, pages['admin-kepanitiaan'].shortTitle)}
+          </div>
+        ` : ''}
+
+        ${canAccess('struktur') || canAccess('anggota') || canAccess('verifikasi_profil') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Keorganisasian & SDM</span>
+            ${canAccess('struktur') ? renderDrawerItem('#/admin/struktur', pages['admin-struktur'].icon, pages['admin-struktur'].shortTitle) : ''}
+            ${canAccess('anggota') ? renderDrawerItem('#/admin/anggota', pages['admin-anggota'].icon, pages['admin-anggota'].shortTitle) : ''}
+            ${canAccess('anggota') ? renderDrawerItem('#/admin/form-pendaftaran', pages['admin-form-builder'].icon, pages['admin-form-builder'].shortTitle) : ''}
+          </div>
+        ` : ''}
+
+        ${canAccess('produk') || canAccess('pesanan') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Kewirausahaan</span>
+            ${renderDrawerItem('#/admin/produk', pages['admin-produk'].icon, pages['admin-produk'].shortTitle)}
+            ${renderDrawerItem('#/admin/pesanan', pages['admin-pesanan'].icon, pages['admin-pesanan'].shortTitle)}
+          </div>
+        ` : ''}
+
+        ${canAccess('pengumuman') || canAccess('artikel') || canAccess('galeri') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Media & Informasi</span>
+            ${canAccess('pengumuman') ? renderDrawerItem('#/admin/pengumuman', pages['admin-pengumuman'].icon, pages['admin-pengumuman'].shortTitle) : ''}
+            ${canAccess('artikel') ? renderDrawerItem('#/admin/artikel', pages['admin-artikel'].icon, pages['admin-artikel'].shortTitle) : ''}
+            ${canAccess('galeri') ? renderDrawerItem('#/admin/galeri', pages['admin-galeri'].icon, pages['admin-galeri'].shortTitle) : ''}
+          </div>
+        ` : ''}
+
+        ${canAccess('admin_users') ? `
+          <div class="flex flex-col gap-1">
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Pengaturan & Sistem</span>
+            ${renderDrawerItem('#/admin/organisasi', pages['admin-organisasi'].icon, pages['admin-organisasi'].shortTitle)}
+            ${renderDrawerItem('#/admin/tema', pages['admin-tema'].icon, pages['admin-tema'].shortTitle)}
+            ${renderDrawerItem('#/admin/users', pages['admin-users'].icon, pages['admin-users'].shortTitle)}
+          </div>
+        ` : ''}
+
+        <div class="flex flex-col gap-1 pt-2 border-t" style="border-color: var(--color-footer-border, rgba(226, 232, 240, 0.7));">
+          ${renderDrawerItem('#/admin/panduan', pages['admin-panduan'].icon, pages['admin-panduan'].shortTitle)}
+          ${renderDrawerItem('#/', 'globe', 'Kembali ke Web Publik')}
+        </div>
+      </div>
+
+      <!-- Footer (Logout) -->
+      <div class="px-4 py-3 border-t shrink-0"
+           style="border-color: var(--color-footer-border, rgba(226, 232, 240, 0.7));">
+        <button type="button" id="btn-desktop-admin-logout"
+          class="w-full h-10 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Keluar dari Admin</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function attachAdminDesktopSidebarListeners() {
+  document.getElementById('btn-desktop-admin-logout')?.addEventListener('click', async () => {
+    await adminAuth.logout();
     window.location.replace(window.location.pathname + window.location.search + '#/masuk');
   });
 }

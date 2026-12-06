@@ -18,7 +18,7 @@ let _ordersData = { orders: [] };
 export function renderAdminPesananView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-pesanan-root">
-      <div class="p-4 flex flex-col gap-3 pb-16">
+      <div class="p-4 lg:p-6 flex flex-col gap-3 pb-16 lg:pb-10">
         <!-- TOOLBAR EKSPOR LAPORAN KEUANGAN PENJUALAN -->
         <div class="bg-white rounded-2xl p-3.5 border border-[#E6E9F2] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div class="flex items-center gap-2 flex-wrap">
@@ -180,7 +180,7 @@ function renderOrderCards() {
     dibatalkan: { label: 'DIBATALKAN', cls: 'bg-rose-100 text-rose-800' }
   };
 
-  return filterBarHtml + orders.map(ord => {
+  return filterBarHtml + `<div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4">` + orders.map(ord => {
     const stMeta = statusMetaMap[ord.status] || { label: String(ord.status || '-').toUpperCase(), cls: 'bg-slate-100 text-slate-700' };
     const waNum = (ord.buyer_phone || '').replace(/^0/, '62').replace(/[^0-9]/g, '');
     const waLink = waNum ? `https://wa.me/${waNum}?text=${encodeURIComponent(`Halo ${ord.buyer_name}, mengenai pesanan #${ord.order_code || ord.id} di Ormawa Store:`)}` : '#';
@@ -339,7 +339,7 @@ function renderOrderCards() {
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 function openOrderProofModal(ord) {

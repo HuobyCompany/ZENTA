@@ -30,6 +30,18 @@ function getSocialUrl(platform, rawVal) {
     case 'twitter':
     case 'x':
       return `https://x.com/${handle}`;
+    case 'threads':
+      return `https://threads.net/@${handle}`;
+    case 'telegram':
+      return `https://t.me/${handle}`;
+    case 'line':
+      return `https://line.me/R/ti/p/@${handle}`;
+    case 'discord':
+      return `https://discord.gg/${handle}`;
+    case 'facebook':
+      return `https://facebook.com/${handle}`;
+    case 'website':
+      return val.startsWith('http') ? val : `https://${val}`;
     default:
       return `https://${platform}.com/${handle}`;
   }
@@ -87,6 +99,70 @@ function getSocialMeta(platform) {
         text: 'text-slate-900',
         border: 'hover:border-slate-400'
       };
+    case 'threads':
+      return {
+        label: 'Threads',
+        icon: 'bi-threads',
+        bg: 'bg-slate-100',
+        text: 'text-slate-900',
+        border: 'hover:border-slate-400'
+      };
+    case 'whatsapp_channel':
+      return {
+        label: 'Saluran WhatsApp',
+        icon: 'bi-whatsapp',
+        bg: 'bg-emerald-50',
+        text: 'text-emerald-600',
+        border: 'hover:border-emerald-300'
+      };
+    case 'telegram':
+      return {
+        label: 'Telegram',
+        icon: 'bi-telegram',
+        bg: 'bg-sky-50',
+        text: 'text-sky-500',
+        border: 'hover:border-sky-300'
+      };
+    case 'line':
+      return {
+        label: 'LINE Official',
+        icon: 'bi-line',
+        bg: 'bg-emerald-50',
+        text: 'text-emerald-600',
+        border: 'hover:border-emerald-300'
+      };
+    case 'spotify':
+      return {
+        label: 'Spotify / Podcast',
+        icon: 'bi-spotify',
+        bg: 'bg-emerald-50',
+        text: 'text-emerald-600',
+        border: 'hover:border-emerald-300'
+      };
+    case 'discord':
+      return {
+        label: 'Discord',
+        icon: 'bi-discord',
+        bg: 'bg-indigo-50',
+        text: 'text-indigo-600',
+        border: 'hover:border-indigo-300'
+      };
+    case 'facebook':
+      return {
+        label: 'Facebook',
+        icon: 'bi-facebook',
+        bg: 'bg-blue-50',
+        text: 'text-blue-600',
+        border: 'hover:border-blue-300'
+      };
+    case 'website':
+      return {
+        label: 'Website Resmi',
+        icon: 'bi-globe2',
+        bg: 'bg-slate-100',
+        text: 'text-slate-700',
+        border: 'hover:border-slate-400'
+      };
     default:
       return {
         label: platform,
@@ -98,6 +174,45 @@ function getSocialMeta(platform) {
   }
 }
 
+function formatSocialDisplay(platform, rawVal) {
+  const val = String(rawVal || '').trim();
+  const p = platform.toLowerCase();
+  if (!val) return '';
+
+  // Bersihkan URL dari protocol, query string (?...), hash (#...), dan trailing slash
+  if (val.startsWith('http://') || val.startsWith('https://')) {
+    try {
+      const parsed = new URL(val);
+      const host = parsed.hostname.replace(/^www\./, '');
+      const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, '');
+
+      if (p === 'website') return host;
+      if (p === 'whatsapp_channel') return 'Saluran WhatsApp Resmi';
+      if (p === 'spotify') return 'Podcast & Audio Resmi';
+      if (p === 'discord') return 'Komunitas Discord';
+      if (p === 'line') return 'Akun Resmi LINE';
+
+      if (cleanPath) {
+        const firstSeg = cleanPath.split('/').filter(Boolean).pop();
+        if (firstSeg && !firstSeg.startsWith('channel') && firstSeg.length <= 32) {
+          return firstSeg.startsWith('@') ? firstSeg : `@${firstSeg}`;
+        }
+      }
+      return 'Kunjungi Kanal Resmi';
+    } catch {
+      return 'Kunjungi Kanal Resmi';
+    }
+  }
+
+  if (p === 'website') return val.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return val.startsWith('@') ? val : `@${val}`;
+}
+
+function stripHtmlTags(val) {
+  const s = String(val || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]*>/g, '').trim();
+  return s;
+}
+
 export function renderProfileView(org) {
   const profile = org.profile || {};
   const meta = org.meta || {};
@@ -106,23 +221,48 @@ export function renderProfileView(org) {
   const tagline = meta.tagline || '';
   const campus = meta.campus || '';
 
-  const aboutText = profile.about || 'Informasi deskripsi organisasi belum ditambahkan.';
-  const vision = profile.vision || '';
-  const missions = Array.isArray(profile.mission) ? profile.mission : [];
+  const aboutText = stripHtmlTags(profile.about || meta.about || meta.description) || 'Informasi deskripsi organisasi belum ditambahkan.';
+  const vision = stripHtmlTags(profile.vision || meta.vision);
+  const rawMission = profile.mission || meta.mission || '';
+  const missions = Array.isArray(rawMission)
+    ? rawMission.map(m => stripHtmlTags(m)).filter(Boolean)
+    : stripHtmlTags(rawMission).split(/\r?\n/).map(s => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean);
   const values = Array.isArray(profile.values) ? profile.values : [];
 
-  // Ambil data sosial dari profile.contact.socials / profile.contact.social
-  const contact = profile.contact || {};
-  const socialsObj = contact.socials || contact.social || {};
-  const socialEntries = Object.entries(socialsObj).filter(([_, val]) => !!val);
+  // Gabungkan data kontak & media sosial dari profile.contact maupun org.meta
+  const profileContact = profile.contact || {};
+  const contact = {
+    email: profileContact.email || meta.email || '',
+    whatsapp: profileContact.whatsapp || meta.whatsapp || meta.phone || '',
+    address: profileContact.address || meta.address || ''
+  };
+  const labelSocials = org?.labels?.socials || {};
+  const socialsObj = {
+    ...(meta.instagram ? { instagram: meta.instagram } : {}),
+    ...(meta.tiktok ? { tiktok: meta.tiktok } : {}),
+    ...(meta.youtube ? { youtube: meta.youtube } : {}),
+    ...(labelSocials.twitter ? { twitter: labelSocials.twitter } : {}),
+    ...(labelSocials.threads ? { threads: labelSocials.threads } : {}),
+    ...(meta.facebook ? { facebook: meta.facebook } : {}),
+    ...(labelSocials.whatsapp_channel ? { whatsapp_channel: labelSocials.whatsapp_channel } : {}),
+    ...(labelSocials.telegram ? { telegram: labelSocials.telegram } : {}),
+    ...(labelSocials.line ? { line: labelSocials.line } : {}),
+    ...(meta.linkedin ? { linkedin: meta.linkedin } : {}),
+    ...(labelSocials.spotify ? { spotify: labelSocials.spotify } : {}),
+    ...(labelSocials.discord ? { discord: labelSocials.discord } : {}),
+    ...(labelSocials.github ? { github: labelSocials.github } : {}),
+    ...(meta.website ? { website: meta.website } : {}),
+    ...(profileContact.socials || profileContact.social || {})
+  };
+  const socialEntries = Object.entries(socialsObj).filter(([_, val]) => !!(val && String(val).trim()));
 
   return `
-    <div class="flex flex-col w-full min-w-0 pb-6" id="profile-view-root">
+    <div class="flex flex-col w-full min-w-0 pb-6 lg:pb-10 lg:px-7 lg:pt-6" id="profile-view-root">
 
       <!-- 1. HERO BRANDING CARD -->
-      <div class="mx-5 mt-4 mb-5 rounded-[24px] overflow-hidden relative border border-[#E6E9F2] bg-white shadow-2xs">
+      <div class="mx-5 lg:mx-0 mt-4 lg:mt-0 mb-5 rounded-[24px] overflow-hidden relative border border-[#E6E9F2] bg-white shadow-2xs">
         <!-- Banner Top Background -->
-        <div class="w-full h-28 relative overflow-hidden bg-slate-100">
+        <div class="w-full h-28 lg:h-44 relative overflow-hidden bg-slate-100">
           ${(meta.banner || meta.heroImage) ? `
             <img src="${escapeHtml(meta.banner || meta.heroImage)}" alt="Banner" class="w-full h-full object-cover">
           ` : `
@@ -168,7 +308,7 @@ export function renderProfileView(org) {
       </div>
 
       <!-- 2. DESKRIPSI ORGANISASI -->
-      <div class="px-5 mb-5">
+      <div class="px-5 lg:px-0 mb-5">
         <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
           <div class="flex items-center gap-2.5 mb-3">
             <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200/60">
@@ -184,7 +324,7 @@ export function renderProfileView(org) {
 
       <!-- 3. VISI & MISI -->
       ${(vision || missions.length > 0) ? `
-        <div class="px-5 mb-5 flex flex-col gap-3.5">
+        <div class="px-5 lg:px-0 mb-5 flex flex-col lg:grid ${vision && missions.length > 0 ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-3.5 lg:gap-5">
           <!-- VISI -->
           ${vision ? `
             <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
@@ -234,7 +374,7 @@ export function renderProfileView(org) {
       ` : ''}
 
       <!-- 4. MEDIA SOSIAL & KONTAK ORGANISASI -->
-      <div class="px-5 mb-2">
+      <div class="px-5 lg:px-0 mb-2">
         <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-5 shadow-2xs">
           <div class="flex items-center justify-between mb-3.5">
             <div class="flex items-center gap-2.5">
@@ -249,11 +389,11 @@ export function renderProfileView(org) {
           </div>
 
           ${socialEntries.length > 0 ? `
-            <div class="grid grid-cols-1 gap-2.5">
+            <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 lg:gap-3">
               ${socialEntries.map(([platform, val]) => {
                 const meta = getSocialMeta(platform);
                 const url = getSocialUrl(platform, val);
-                const displayHandle = String(val).replace(/^https?:\/\/(www\.)?[^/]+\//, '@');
+                const displayHandle = formatSocialDisplay(platform, val);
 
                 return `
                   <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"

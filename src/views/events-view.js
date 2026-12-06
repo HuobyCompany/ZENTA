@@ -92,13 +92,14 @@ export function renderEventsView(org) {
   }
 
   return `
-    <div class="flex flex-col w-full min-w-0 pb-6" id="events-view-root">
+    <div class="flex flex-col w-full min-w-0 pb-6 lg:pb-10" id="events-view-root">
 
-      <!-- ===== 1. KARTU COUNTDOWN EVENT TERDEKAT ===== -->
-      ${nearest ? renderCountdownCard(nearest) : ''}
+      <!-- ===== 1 & 2. COUNTDOWN & KALENDER (BERDAMPINGAN DI PC) ===== -->
+      <div class="flex flex-col ${nearest ? 'lg:grid lg:grid-cols-12 lg:gap-6 lg:px-7 lg:pt-6 lg:items-start' : 'lg:px-7 lg:pt-6'}">
+        ${nearest ? renderCountdownCard(nearest) : ''}
 
-      <!-- ===== 2. KALENDER INTERAKTIF KEGIATAN ===== -->
-      <section class="px-5 pt-5 pb-2" aria-label="Kalender Kegiatan">
+        <!-- KALENDER INTERAKTIF KEGIATAN -->
+        <section class="px-5 pt-5 pb-2 ${nearest ? 'lg:col-span-7 lg:px-0 lg:pt-0 lg:pb-0' : 'lg:px-0 lg:pt-0 lg:pb-0'}" aria-label="Kalender Kegiatan">
         <div class="bg-white rounded-[20px] border border-[#E6E9F2] p-4 shadow-xs flex flex-col gap-3">
           
           <!-- Kalender Header: Navigasi Bulan & Tahun -->
@@ -145,7 +146,7 @@ export function renderEventsView(org) {
       </section>
 
       <!-- ===== 3. DAFTAR AGENDA & KEGIATAN ===== -->
-      <section class="px-5 pt-5 flex flex-col gap-3.5" aria-label="Daftar Agenda Kegiatan">
+      <section class="px-5 lg:px-7 pt-5 lg:pt-7 flex flex-col gap-3.5" aria-label="Daftar Agenda Kegiatan">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <h2 class="text-[18px] font-bold text-slate-900 tracking-tight">Semua Kegiatan</h2>
@@ -174,7 +175,7 @@ export function renderEventsView(org) {
         </div>
 
         <!-- Daftar Kartu Kegiatan -->
-        <div id="events-list-container" class="flex flex-col gap-3">
+        <div id="events-list-container" class="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-4">
           ${renderEventsList(events, 'all')}
         </div>
       </section>
@@ -195,7 +196,7 @@ function renderCountdownCard(event) {
   const targetIso = startDate ? `${startDate}T${timeStr.length === 5 ? timeStr + ':00' : timeStr}` : '';
 
   return `
-    <section class="px-5 pt-4" aria-label="Countdown Kegiatan Terdekat">
+    <section class="px-5 pt-4 lg:col-span-5 lg:px-0 lg:pt-0" aria-label="Countdown Kegiatan Terdekat">
       <div class="bg-white rounded-[24px] p-5 text-slate-900 shadow-md border border-[#E6E9F2] relative overflow-hidden flex flex-col gap-4">
 
         <!-- Background Decorative Element -->
@@ -436,22 +437,23 @@ export function renderEventDetailView(org, eventId) {
   const dateFormatted = formatDateRange(event.startDate, event.endDate);
 
   return `
-    <article class="flex flex-col w-full min-w-0 bg-white pb-24" id="event-detail-root">
+    <article class="flex flex-col w-full min-w-0 bg-white pb-24 lg:bg-transparent lg:pb-10" id="event-detail-root">
+      <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:px-7 lg:pt-6 lg:items-start">
 
-      <!-- Poster Visual Acara (4:5) -->
-      <div class="w-full aspect-[4/5] bg-slate-900 relative overflow-hidden flex items-center justify-center">
-        ${event.poster ? `
-          <img src="${escapeHtml(event.poster)}" alt="${escapeHtml(event.title)}" class="w-full h-full object-cover">
-        ` : `
-          <div class="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-primary/80 flex flex-col items-center justify-center text-white/40 p-6 text-center">
-            <i data-lucide="calendar-days" class="text-6xl mb-2 text-white/50"></i>
-            <span class="text-xs font-semibold text-white/70">${escapeHtml(event.category || 'Program Kerja')}</span>
-          </div>
-        `}
-      </div>
+        <!-- Poster Visual Acara (4:5) -->
+        <div class="w-full aspect-[4/5] bg-slate-900 relative overflow-hidden flex items-center justify-center lg:col-span-5 lg:rounded-[24px] lg:shadow-sm lg:sticky lg:top-20">
+          ${event.poster ? `
+            <img src="${escapeHtml(event.poster)}" alt="${escapeHtml(event.title)}" class="w-full h-full object-cover">
+          ` : `
+            <div class="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-primary/80 flex flex-col items-center justify-center text-white/40 p-6 text-center">
+              <i data-lucide="calendar-days" class="text-6xl mb-2 text-white/50"></i>
+              <span class="text-xs font-semibold text-white/70">${escapeHtml(event.category || 'Program Kerja')}</span>
+            </div>
+          `}
+        </div>
 
-      <!-- Konten Utama Detail Kegiatan -->
-      <div class="px-5 pt-5 flex flex-col gap-4">
+        <!-- Konten Utama Detail Kegiatan -->
+        <div class="px-5 pt-5 flex flex-col gap-4 lg:col-span-7 lg:bg-white lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:p-6 lg:shadow-xs">
 
         <!-- Judul Acara -->
         <h1 class="text-[22px] sm:text-[24px] font-extrabold text-slate-900 leading-[1.3] tracking-tight">
@@ -558,10 +560,8 @@ export function renderEventDetailView(org, eventId) {
           </div>
         ` : ''}
 
-      </div>
-
-      <!-- Bilah Aksi Bawah Sticky (Share, Tiket Saya, & Daftar) -->
-      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] z-30 flex items-center gap-2 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+      <!-- Bilah Aksi Bawah Sticky di HP / Inline di PC -->
+      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] z-30 flex items-center gap-2 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:px-0 lg:pt-4 lg:pb-0 lg:mt-2 lg:shadow-none">
         <button type="button" id="btn-share-event"
           class="w-11 h-11 rounded-xl border border-[#E6E9F2] bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center shrink-0 transition"
           aria-label="Bagikan Kegiatan" title="Bagikan">
@@ -580,6 +580,8 @@ export function renderEventDetailView(org, eventId) {
         </button>
       </div>
 
+        </div>
+      </div>
     </article>
   `;
 }
@@ -613,8 +615,8 @@ export function renderEventRegistrationView(org, eventId) {
   const isClosed = event.status === 'ditutup' || event.status === 'selesai' || event.status === 'dibatalkan';
 
   return `
-    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] pb-6" id="event-registration-root">
-      <div class="px-5 pt-5 flex flex-col gap-4">
+    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] pb-6 lg:py-6" id="event-registration-root">
+      <div class="px-5 pt-5 flex flex-col gap-4 lg:max-w-3xl lg:mx-auto lg:w-full">
         <!-- Ringkasan Event -->
         <div class="bg-white rounded-[20px] p-4 border border-[#E6E9F2] shadow-xs flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -773,8 +775,8 @@ export function attachEventPaymentListeners(org, eventId) {
 
 export function renderEventTicketView(org, regCode) {
   return `
-    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] pb-10" id="event-ticket-root">
-      <div class="px-5 pt-5 flex flex-col gap-4 max-w-xl mx-auto w-full" id="event-ticket-container">
+    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] pb-10 lg:py-6" id="event-ticket-root">
+      <div class="px-5 pt-5 flex flex-col gap-4 max-w-xl lg:max-w-3xl mx-auto w-full" id="event-ticket-container">
         <div class="bg-white rounded-[24px] p-8 border border-[#E6E9F2] text-center text-slate-400">
           <i data-lucide="loader-2" class="w-7 h-7 animate-spin mx-auto mb-2 text-primary"></i>
           <p class="text-xs font-semibold">Memuat detail tiket ${escapeHtml(regCode)}...</p>

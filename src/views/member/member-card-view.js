@@ -43,7 +43,7 @@ export function renderMemberCardView(org) {
   const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${qrData}&color=1e293b`;
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-3 pb-8 gap-4" id="member-card-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-3 lg:pt-6 pb-8 gap-4 lg:max-w-2xl lg:mx-auto" id="member-card-root">
 
       <!-- PENGATUR ORIENTASI KARTU -->
       <div class="flex items-center justify-between bg-white rounded-2xl p-1.5 border border-[#E6E9F2] shadow-2xs gap-2">

@@ -14,8 +14,8 @@ export function renderPublicKasView(org) {
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)] pb-6" id="public-kas-root">
       
       <!-- HERO CARD -->
-      <div class="bg-gradient-to-br from-primary to-primary-hover text-primary-contrast p-6 shadow-md relative overflow-hidden">
-        <div class="max-w-2xl mx-auto flex flex-col gap-4 relative z-10">
+      <div class="bg-gradient-to-br from-primary to-primary-hover text-primary-contrast p-6 lg:p-8 shadow-md relative overflow-hidden">
+        <div class="max-w-2xl lg:max-w-4xl mx-auto flex flex-col gap-4 relative z-10">
           <div class="flex items-center gap-2 text-white/80 text-xs font-bold uppercase tracking-wider">
             <i data-lucide="shield-check"></i>
             <span>Akuntabilitas & Integritas Publik</span>
@@ -38,7 +38,7 @@ export function renderPublicKasView(org) {
       </div>
 
       <!-- MAIN CONTENT -->
-      <div class="max-w-2xl mx-auto w-full p-4 flex flex-col gap-4">
+      <div class="max-w-2xl lg:max-w-4xl mx-auto w-full p-4 lg:p-7 flex flex-col lg:grid lg:grid-cols-2 gap-4 lg:gap-5">
         
         <!-- CARD PRINSIP TRANSPARANSI -->
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">

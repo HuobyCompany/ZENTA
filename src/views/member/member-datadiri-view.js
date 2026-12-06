@@ -63,7 +63,7 @@ export function renderMemberDataDiriView(org) {
   ];
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-4 pb-6 gap-5" id="member-datadiri-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-4 lg:pt-6 pb-6 gap-5 lg:max-w-4xl lg:mx-auto" id="member-datadiri-root">
 
       <!-- BANNER STATUS PENGAJUAN PERUBAHAN DATA DIRI -->
       <div id="datadiri-request-status-container"></div>
@@ -98,7 +98,7 @@ export function renderMemberDataDiriView(org) {
       </div>
 
       <!-- FORM DATA DIRI -->
-      <form id="form-edit-datadiri" class="bg-white rounded-[22px] border border-[#E6E9F2] p-4 shadow-xs flex flex-col gap-4">
+      <form id="form-edit-datadiri" class="bg-white rounded-[22px] border border-[#E6E9F2] p-4 lg:p-6 shadow-xs flex flex-col lg:grid lg:grid-cols-2 gap-4">
         ${fields.map(f => {
           const isLocked = f.policy === 'admin-only';
 
@@ -130,9 +130,9 @@ export function renderMemberDataDiriView(org) {
         }).join('')}
 
         <!-- TOMBOL SIMPAN -->
-        <div class="pt-3 border-t border-[#E6E9F2]">
+        <div class="pt-3 border-t border-[#E6E9F2] lg:col-span-2 lg:flex lg:justify-end">
           <button type="submit" id="btn-save-datadiri"
-            class="w-full h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
+            class="w-full lg:w-auto lg:px-7 h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
             <i data-lucide="send" class="text-lg"></i>
             <span>Ajukan Perubahan Data</span>
           </button>

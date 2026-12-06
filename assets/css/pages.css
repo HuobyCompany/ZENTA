@@ -276,3 +276,31 @@
   color: var(--color-text-subtle);
   margin-top: 4px;
 }
+
+/* ==========================================================================
+   PC / Desktop Adaptation (>= 1024px)
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .hero-card {
+    padding: 32px;
+  }
+
+  .hero-btn-group {
+    flex-direction: row;
+    width: auto;
+  }
+
+  .hero-photo-block {
+    height: 260px;
+  }
+
+  .gallery-grid-2col {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  .person-grid-2col {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+}

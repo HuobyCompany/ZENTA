@@ -37,9 +37,9 @@ export function renderGalleryView(org) {
   }
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-3 pb-6" id="gallery-view-root">
-      <!-- GRID FOLDER (2 KOLOM) -->
-      <div class="grid grid-cols-2 gap-3">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-3 lg:pt-6 pb-6" id="gallery-view-root">
+      <!-- GRID FOLDER (2 KOLOM DI HP, 4-5 KOLOM DI PC) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4">
         ${albums.map((album, idx) => {
           const photos = getAlbumPhotos(album);
           const count = photos.length;
@@ -109,7 +109,7 @@ export function renderAlbumDetailView(org, albumId) {
   const uploadDate = album.date || 'Terbaru';
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-5 pt-3 pb-6" id="album-detail-root">
+    <div class="flex flex-col w-full min-w-0 px-5 lg:px-7 pt-3 lg:pt-6 pb-6" id="album-detail-root">
       <!-- INFO FOLDER & TANGGAL UPLOAD -->
       <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-4 mb-4 flex items-center justify-between shadow-2xs">
         <div class="flex items-center gap-3 min-w-0">
@@ -131,9 +131,9 @@ export function renderAlbumDetailView(org, albumId) {
         </span>
       </div>
 
-      <!-- KUMPULAN FOTO (GRID 2 KOLOM) -->
+      <!-- KUMPULAN FOTO (GRID 2 KOLOM DI HP, 4-5 KOLOM DI PC) -->
       ${photos.length > 0 ? `
-        <div class="grid grid-cols-2 gap-3" id="album-photos-grid">
+        <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4" id="album-photos-grid">
           ${photos.map((photo, idx) => `
             <button type="button"
                     class="album-photo-btn group relative aspect-square rounded-[16px] overflow-hidden bg-slate-100 border border-[#E6E9F2] focus:outline-none active:scale-[0.97] transition-all"

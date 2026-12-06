@@ -11,7 +11,7 @@ let _trackData = null;
 
 export function renderMemberRekamJejakView(org) {
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-3 pb-12 gap-3.5" id="member-rekamjejak-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-3 lg:pt-6 pb-12 gap-3.5 lg:max-w-5xl lg:mx-auto" id="member-rekamjejak-root">
       
       <!-- STATS BANNER -->
       <div class="grid grid-cols-2 gap-2.5" id="rekamjejak-stats-box">
@@ -53,8 +53,8 @@ export function renderMemberRekamJejakView(org) {
       </div>
 
       <!-- TAB CONTENT CONTAINER -->
-      <div id="rekamjejak-content" class="flex flex-col gap-3 min-h-[220px]">
-        <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+      <div id="rekamjejak-content" class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4 min-h-[220px]">
+        <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
           <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
           <p class="text-xs mt-2">Memuat rekam jejak...</p>
         </div>
@@ -67,7 +67,7 @@ export function renderMemberRekamJejakView(org) {
 function renderProkerList(prokers) {
   if (!prokers || !prokers.length) {
     return `
-      <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2] shadow-2xs flex flex-col items-center">
+      <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2] shadow-2xs flex flex-col items-center">
         <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-2xl mb-2">
           <i data-lucide="folder-open"></i>
         </div>
@@ -132,7 +132,7 @@ function renderProkerList(prokers) {
 function renderAttendanceList(attendances) {
   if (!attendances || !attendances.length) {
     return `
-      <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2] shadow-2xs flex flex-col items-center">
+      <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2] shadow-2xs flex flex-col items-center">
         <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-2xl mb-2">
           <i data-lucide="calendar-x"></i>
         </div>

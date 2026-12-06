@@ -11,7 +11,7 @@ import { attachPhoneInputSanitizer, attachRibuanInputs } from './core/utils.js';
 // Components
 import { renderTopBar } from './components/top-bar.js';
 import { renderBottomNav, openMoreSheet } from './components/bottom-nav.js';
-import { openPublicSidebar } from './components/public-sidebar.js';
+import { openPublicSidebar, renderPublicDesktopSidebar } from './components/public-sidebar.js';
 import { bottomSheet } from './components/bottom-sheet.js';
 
 // Views
@@ -58,7 +58,7 @@ import { refreshIcons, initIconObserver } from './core/icons.js';
 
 // Admin Imports
 import { adminAuth } from './core/admin-auth-store.js';
-import { renderAdminHeader, renderAdminBottomNav, attachAdminShellListeners } from './components/admin-shell.js';
+import { renderAdminHeader, renderAdminBottomNav, attachAdminShellListeners, renderAdminDesktopSidebar, attachAdminDesktopSidebarListeners } from './components/admin-shell.js';
 import { openAnnouncementsSheet } from './components/announcements-sheet.js';
 import { renderAdminDashboardView, attachAdminDashboardListeners } from './views/admin/admin-dashboard-view.js';
 import { renderAdminSuratView, attachAdminSuratListeners } from './views/admin/admin-surat-view.js';
@@ -90,10 +90,12 @@ import { renderAdminTemaView, attachAdminTemaListeners } from './views/admin/adm
 import { renderAdminUsersView, attachAdminUsersListeners } from './views/admin/admin-users-view.js';
 import { renderAdminUserFormView, attachAdminUserFormListeners } from './views/admin/admin-user-form-view.js';
 import { renderAdminFormBuilderView, attachAdminFormBuilderListeners } from './views/admin/admin-form-builder-view.js';
+import { renderAdminPanduanView, attachAdminPanduanListeners } from './views/admin/admin-panduan-view.js';
 
 class App {
   constructor() {
     this.shell = document.getElementById('app-shell');
+    this.desktopSidebarContainer = document.getElementById('desktop-sidebar-container');
     this.topBarContainer = document.getElementById('top-bar-container');
     this.contentContainer = document.getElementById('content-container');
     this.bottomNavContainer = document.getElementById('bottom-nav-container');
@@ -193,7 +195,6 @@ class App {
         'admin-tagihan-form': 'kas',
         'admin-tagihan-otomatis': 'kas',
         'admin-kas-pengaturan': 'kas',
-        'admin-panduan': 'kas',
         'admin-kegiatan': 'kegiatan',
         'admin-kegiatan-form': 'kegiatan',
         'admin-presensi': 'kegiatan',
@@ -238,11 +239,51 @@ class App {
     document.body.style.right = '';
     document.body.style.width = '';
     if (this.topBarContainer) {
-      this.topBarContainer.classList.remove('z-[90]');
-      this.topBarContainer.classList.add('z-40');
+      this.topBarContainer.classList.remove('z-[90]', 'z-40');
+      this.topBarContainer.classList.add('z-[45]');
     }
     if (this.bottomNavContainer) {
       this.bottomNavContainer.classList.remove('pointer-events-none');
+    }
+
+    // Render Desktop Persistent Sidebar (>= 1024px) & Top Bar
+    if (!this.desktopSidebarContainer) {
+      this.desktopSidebarContainer = document.getElementById('desktop-sidebar-container');
+    }
+    if (this.desktopSidebarContainer) {
+      if (route.view === 'login') {
+        this.desktopSidebarContainer.classList.remove('lg:flex');
+        this.desktopSidebarContainer.classList.add('lg:hidden');
+        this.desktopSidebarContainer.innerHTML = '';
+        this.shell?.setAttribute('data-pc-auth', 'true');
+      } else {
+        const prevScrollEl = this.desktopSidebarContainer.querySelector('[data-sidebar-scroll]');
+        const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+        const wasAdminSidebar = this.desktopSidebarContainer.dataset.sidebarMode === 'admin';
+        const isAdminRoute = route.view.startsWith('admin-');
+
+        this.shell?.removeAttribute('data-pc-auth');
+        this.desktopSidebarContainer.classList.remove('lg:hidden');
+        this.desktopSidebarContainer.classList.add('lg:flex');
+        if (isAdminRoute) {
+          this.desktopSidebarContainer.dataset.sidebarMode = 'admin';
+          this.desktopSidebarContainer.innerHTML = renderAdminDesktopSidebar(org);
+          attachAdminDesktopSidebarListeners();
+        } else {
+          this.desktopSidebarContainer.dataset.sidebarMode = 'public';
+          this.desktopSidebarContainer.innerHTML = renderPublicDesktopSidebar(org);
+        }
+
+        const nextScrollEl = this.desktopSidebarContainer.querySelector('[data-sidebar-scroll]');
+        if (nextScrollEl) {
+          if (wasAdminSidebar === isAdminRoute && prevScrollTop > 0) {
+            nextScrollEl.scrollTop = prevScrollTop;
+          } else {
+            const activeItem = nextScrollEl.querySelector('a[style*="var(--color-footer-active)"]');
+            activeItem?.scrollIntoView({ block: 'nearest' });
+          }
+        }
+      }
     }
 
     // Render Top Bar Khusus Admin vs Publik/Anggota
@@ -259,12 +300,14 @@ class App {
         sidebarToggleBtn.addEventListener('click', () => openPublicSidebar(org));
       }
 
-      // Lonceng: anggota -> halaman Notifikasi; pengunjung -> diarahkan ke halaman login
+      // Lonceng: anggota -> Notifikasi anggota; admin -> Notifikasi admin; pengunjung -> halaman login
       const bellBtn = document.getElementById('btn-topbar-bell');
       if (bellBtn) {
         bellBtn.onclick = () => {
           if (auth.isAuthenticated()) {
             router.navigate('/notifikasi');
+          } else if (adminAuth.isAdmin()) {
+            router.navigate('/admin/notifikasi');
           } else {
             router.navigate('/masuk');
           }
@@ -500,8 +543,8 @@ class App {
       this.contentContainer.innerHTML = renderAdminTemaView(org);
       attachAdminTemaListeners(org);
     } else if (route.view === 'admin-panduan') {
-      this.contentContainer.innerHTML = renderAdminKasView(org);
-      attachAdminKasListeners(org);
+      this.contentContainer.innerHTML = renderAdminPanduanView(org);
+      attachAdminPanduanListeners(org);
     } else if (route.view === 'admin-form-builder') {
       this.contentContainer.innerHTML = renderAdminFormBuilderView();
       attachAdminFormBuilderListeners();

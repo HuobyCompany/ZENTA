@@ -4,6 +4,7 @@
  */
 import { store } from '../core/data-store.js';
 import { auth } from '../core/auth-store.js';
+import { adminAuth } from '../core/admin-auth-store.js';
 import { escapeHtml, getInitials, resolvePhotoUrl } from '../core/utils.js';
 
 const HIDDEN_FOOTER_VIEWS = [
@@ -34,6 +35,8 @@ export function renderBottomNav({ org, currentView }) {
 
   const isLoggedIn = auth.isAuthenticated();
   const currentMember = auth.getMember();
+  const isAdminLoggedIn = !isLoggedIn && adminAuth.isAdmin();
+  const currentAdmin = isAdminLoggedIn ? adminAuth.getAdmin() : null;
 
   const items = [
     {
@@ -72,13 +75,21 @@ export function renderBottomNav({ org, currentView }) {
       isAvatar: true,
       photo: currentMember?.photo || '',
       initials: getInitials(currentMember?.name || 'A')
+    } : (isAdminLoggedIn ? {
+      key: 'admin',
+      label: 'Admin',
+      url: '#/admin',
+      active: false,
+      isAvatar: true,
+      photo: '',
+      initials: getInitials(currentAdmin?.name || 'AD')
     } : {
       key: 'login',
       label: 'Masuk',
       url: '#/masuk',
       active: isLogin,
       icon: 'user'
-    }
+    })
   ];
 
   return `

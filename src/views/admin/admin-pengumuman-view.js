@@ -10,11 +10,11 @@ let _annList = [];
 
 export function renderAdminPengumumanView() {
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-14 gap-4" id="admin-pengumuman-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-6 pt-4 lg:pt-6 pb-14 lg:pb-10 gap-4" id="admin-pengumuman-root">
       
       <!-- List Pengumuman -->
-      <div class="flex flex-col gap-3" id="admin-ann-container">
-        <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+      <div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4" id="admin-ann-container">
+        <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
           <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
           <p class="text-[12px] mt-2">Memuat pengumuman...</p>
         </div>
@@ -22,7 +22,7 @@ export function renderAdminPengumumanView() {
 
       <!-- STICKY FAB -->
       <a href="#/admin/pengumuman/tambah" id="btn-fab-add"
-        class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
+        class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center text-2xl active:scale-95 transition"
         aria-label="Tambah Pengumuman" title="Tambah Pengumuman">
         <i data-lucide="plus"></i>
       </a>
@@ -34,7 +34,7 @@ export function renderAdminPengumumanView() {
 function renderAnnListCards(anns) {
   if (!anns || !anns.length) {
     return `
-      <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+      <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
         <i data-lucide="megaphone" class="text-3xl"></i>
         <p class="text-[13px] font-medium mt-2">Belum ada pengumuman dibuat</p>
       </div>

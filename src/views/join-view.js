@@ -10,8 +10,8 @@ let _activeUploadedFiles = {}; // { [fieldKey]: { data: base64, name: string, si
 
 export function renderJoinView(org) {
   return `
-    <div class="flex flex-col w-full min-w-0 bg-[#F0EBF8]/60 min-h-screen px-4 pt-6 pb-16" id="join-view-root">
-      <div class="max-w-2xl mx-auto w-full flex flex-col gap-4" id="join-dynamic-container">
+    <div class="flex flex-col w-full min-w-0 bg-[#F0EBF8]/60 min-h-screen px-4 pt-6 pb-16 lg:py-8" id="join-view-root">
+      <div class="max-w-2xl lg:max-w-3xl mx-auto w-full flex flex-col gap-4" id="join-dynamic-container">
         
         <!-- SKELETON / LOADING CARD -->
         <div class="bg-white rounded-2xl border border-[#DADCE0] p-8 text-center text-slate-400 shadow-xs flex flex-col items-center gap-3">

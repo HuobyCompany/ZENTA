@@ -228,8 +228,8 @@ export function renderMarketView(org) {
     <div class="flex flex-col w-full min-w-0 pb-6" id="market-view-root">
 
       <!-- SEARCH BAR STICKY DENGAN TOMBOL LACAK & KERANJANG -->
-      <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-md px-4 py-2.5 border-b border-slate-200/80">
-        <div class="flex items-center gap-2">
+      <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-md px-4 lg:px-7 py-2.5 border-b border-slate-200/80">
+        <div class="flex items-center gap-2 lg:max-w-2xl">
           <div class="relative flex-1">
             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <i data-lucide="search" class="w-4 h-4"></i>
@@ -260,7 +260,7 @@ export function renderMarketView(org) {
       </div>
 
       <!-- TOP 5 TERLARIS -->
-      <div class="px-5 pt-5">
+      <div class="px-5 lg:px-7 pt-5 lg:pt-6">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center">
@@ -269,10 +269,10 @@ export function renderMarketView(org) {
             <h2 class="text-[16px] font-bold text-slate-900">Top 5 Terlaris</h2>
           </div>
         </div>
-        <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2" style="scrollbar-width:none">
+        <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:pb-0" style="scrollbar-width:none">
           ${top5.map((prod, idx) => `
             <a href="#/market/${prod.id}" data-id="${prod.id}"
-              class="product-link shrink-0 w-36 bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs cursor-pointer block">
+              class="product-link shrink-0 w-36 lg:w-full bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs cursor-pointer block">
               <div class="w-full h-24 relative overflow-hidden bg-slate-50">
                 ${renderProductPlaceholder(prod, 'sm')}
                 <div class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-amber-500 text-white text-[12px] font-black flex items-center justify-center shadow-sm">${idx + 1}</div>
@@ -290,7 +290,7 @@ export function renderMarketView(org) {
 
       <!-- PRODUK TERBARU -->
       ${newest.length > 0 ? `
-        <div class="px-5 pt-5">
+        <div class="px-5 lg:px-7 pt-5 lg:pt-6">
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-2">
               <div class="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
@@ -299,10 +299,10 @@ export function renderMarketView(org) {
               <h2 class="text-[16px] font-bold text-slate-900">Produk Terbaru</h2>
             </div>
           </div>
-          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2" style="scrollbar-width:none">
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:pb-0" style="scrollbar-width:none">
             ${newest.map(prod => `
               <a href="#/market/${prod.id}" data-id="${prod.id}"
-                class="product-link shrink-0 w-36 bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs cursor-pointer block">
+                class="product-link shrink-0 w-36 lg:w-full bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs cursor-pointer block">
                 <div class="w-full h-24 relative overflow-hidden bg-slate-50">
                   ${renderProductPlaceholder(prod, 'sm')}
                   <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold">BARU</span>
@@ -318,12 +318,12 @@ export function renderMarketView(org) {
       ` : ''}
 
       <!-- SEMUA PRODUK (GRID) -->
-      <div class="px-5 pt-5 pb-8">
+      <div class="px-5 lg:px-7 pt-5 lg:pt-6 pb-8">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-[16px] font-bold text-slate-900">Semua Produk</h2>
           <span class="text-[12px] text-slate-400 font-medium" id="market-count-label">${products.length} produk</span>
         </div>
-        <div class="grid grid-cols-2 gap-3" id="market-grid">
+        <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4" id="market-grid">
           ${renderProductGrid(products)}
         </div>
         <div id="market-empty" class="hidden py-10 text-center flex flex-col items-center gap-2">
@@ -334,7 +334,7 @@ export function renderMarketView(org) {
 
       <!-- FLOATING CART BAR (Jika keranjang ada isinya) -->
       ${totalCount > 0 ? `
-        <div class="fixed bottom-[74px] left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[400px] z-30 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div class="fixed bottom-[74px] left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[400px] lg:bottom-6 lg:left-auto lg:right-8 lg:translate-x-0 lg:w-auto lg:min-w-[340px] lg:max-w-[420px] z-30 animate-in fade-in slide-in-from-bottom-2 duration-200">
           <a href="#/market/keranjang"
             class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900 text-white shadow-xl shadow-slate-900/20 active:scale-[0.98] transition">
             <div class="flex items-center gap-3">
@@ -426,123 +426,130 @@ export function renderProductDetailView(org, productId) {
   const relatedProducts = products.filter(p => String(p.id) !== String(product.id)).slice(0, 4);
 
   return `
-    <div class="flex flex-col w-full min-w-0 bg-white pb-20" id="product-detail-root">
+    <div class="flex flex-col w-full min-w-0 bg-white pb-20 lg:bg-transparent lg:pb-10" id="product-detail-root">
+      <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-7 lg:px-7 lg:pt-6 lg:items-start">
 
-      <!-- FOTO PRODUK DENGAN HERO CARD -->
-      <div class="w-full aspect-square bg-slate-50 relative overflow-hidden">
-        ${renderProductPlaceholder(product, 'lg')}
-      </div>
-
-      <!-- INFO HARGA & JUDUL PRODUK -->
-      <div class="px-5 pt-5 pb-2 flex flex-col gap-1">
-        <h1 class="text-[20px] font-extrabold text-slate-900 leading-snug tracking-tight">${escapeHtml(product.name)}</h1>
-        <div class="flex items-center gap-3 mt-1.5">
-          <span class="text-[24px] font-black text-primary">${fmtPrice(product.price)}</span>
-          <span class="text-[12px] text-slate-400 font-medium">${(product.soldCount || 0).toLocaleString('id-ID')} terjual</span>
+        <!-- FOTO PRODUK DENGAN HERO CARD -->
+        <div class="w-full aspect-square bg-slate-50 relative overflow-hidden lg:col-span-5 lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:shadow-xs lg:sticky lg:top-20">
+          ${renderProductPlaceholder(product, 'lg')}
         </div>
-      </div>
 
-      <div class="h-px bg-[#E6E9F2] mx-5 my-3"></div>
+        <!-- KOLOM KANAN: INFO, AKSI & DESKRIPSI -->
+        <div class="flex flex-col lg:col-span-7 lg:bg-white lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:p-6 lg:shadow-xs">
 
-      <!-- JUMLAH PEMBELIAN -->
-      <div class="px-5 pb-3 flex items-center justify-between">
-        <span class="text-[13px] font-bold text-slate-700">Jumlah Pesanan</span>
-        <div class="flex items-center gap-3">
-          <button type="button" id="btn-qty-minus"
-            class="w-9 h-9 rounded-full border border-[#E6E9F2] flex items-center justify-center text-slate-600 hover:border-primary hover:text-primary active:scale-90 transition">
-            <i data-lucide="minus" class="text-lg"></i>
-          </button>
-          <span class="text-[16px] font-bold text-slate-900 min-w-[24px] text-center" id="qty-display">1</span>
-          <button type="button" id="btn-qty-plus"
-            class="w-9 h-9 rounded-full bg-primary text-primary-contrast flex items-center justify-center active:scale-90 transition">
-            <i data-lucide="plus" class="text-lg"></i>
-          </button>
-        </div>
-      </div>
-
-      <div class="h-px bg-[#E6E9F2] mx-5 mb-3"></div>
-
-      <!-- DESKRIPSI LENGKAP -->
-      <div class="px-5 pb-4">
-        <h2 class="text-[14px] font-bold text-slate-900 mb-2">Deskripsi Produk</h2>
-        <p class="text-[14px] text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(product.description || 'Merchandise resmi berlisensi organisasi. Nyaman digunakan untuk aktivitas perkuliahan maupun kegiatan kepanitiaan.')}</p>
-      </div>
-
-      <!-- INFORMASI DETAIL & SPESIFIKASI -->
-      <div class="px-5 pb-4">
-        <h2 class="text-[14px] font-bold text-slate-900 mb-2.5">Spesifikasi & Informasi</h2>
-        <div class="bg-slate-50 rounded-[18px] border border-[#E6E9F2] p-4 flex flex-col gap-2.5 text-[13px]">
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">Kondisi</span>
-            <span class="font-bold text-slate-800">100% Baru (Official Merchandise)</span>
+          <!-- INFO HARGA & JUDUL PRODUK -->
+          <div class="px-5 lg:px-0 pt-5 lg:pt-0 pb-2 flex flex-col gap-1">
+            <h1 class="text-[20px] lg:text-[24px] font-extrabold text-slate-900 leading-snug tracking-tight">${escapeHtml(product.name)}</h1>
+            <div class="flex items-center gap-3 mt-1.5">
+              <span class="text-[24px] lg:text-[28px] font-black text-primary">${fmtPrice(product.price)}</span>
+              <span class="text-[12px] text-slate-400 font-medium">${(product.soldCount || 0).toLocaleString('id-ID')} terjual</span>
+            </div>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">Status Stok</span>
-            <span class="font-bold ${(product.stock || 0) > 0 ? 'text-emerald-600' : 'text-amber-600'}">
-              ${(product.stock || 0) > 0 ? `${product.stock} pcs Ready Stock` : 'Pre-Order / Dipesan Khusus'}
-            </span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">Pengambilan</span>
-            <span class="font-bold text-slate-800">Ruang Ormawa / Dikirim</span>
-          </div>
-        </div>
-      </div>
 
-      <!-- JAMINAN PRODUK RESMI -->
-      <div class="px-5 pb-5">
-        <div class="bg-blue-50/80 rounded-[16px] border border-blue-100 p-3.5 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-blue-100 text-primary flex items-center justify-center shrink-0">
-            <i data-lucide="badge-check" class="text-xl"></i>
+          <div class="h-px bg-[#E6E9F2] mx-5 lg:mx-0 my-3"></div>
+
+          <!-- JUMLAH PEMBELIAN -->
+          <div class="px-5 lg:px-0 pb-3 flex items-center justify-between">
+            <span class="text-[13px] font-bold text-slate-700">Jumlah Pesanan</span>
+            <div class="flex items-center gap-3">
+              <button type="button" id="btn-qty-minus"
+                class="w-9 h-9 rounded-full border border-[#E6E9F2] flex items-center justify-center text-slate-600 hover:border-primary hover:text-primary active:scale-90 transition">
+                <i data-lucide="minus" class="text-lg"></i>
+              </button>
+              <span class="text-[16px] font-bold text-slate-900 min-w-[24px] text-center" id="qty-display">1</span>
+              <button type="button" id="btn-qty-plus"
+                class="w-9 h-9 rounded-full bg-primary text-primary-contrast flex items-center justify-center active:scale-90 transition">
+                <i data-lucide="plus" class="text-lg"></i>
+              </button>
+            </div>
           </div>
-          <div class="flex-1 min-w-0">
-            <h4 class="text-[13px] font-bold text-slate-900 leading-snug">Official Merchandise ${escapeHtml(shortName)}</h4>
-            <p class="text-[11px] text-slate-500 leading-tight mt-0.5">Penjualan mendukung kegiatan dan program kerja organisasi.</p>
+
+          <!-- TOMBOL AKSI: STICKY BAWAH DI HP, INLINE DI PC -->
+          <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-4 py-3 flex gap-3 z-40 shadow-lg items-center lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:border-0 lg:shadow-none lg:px-0 lg:py-2"
+               style="padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));">
+            <!-- Tambah ke Keranjang -->
+            <button type="button" id="btn-add-to-cart"
+              class="flex-1 h-12 rounded-xl border-2 border-primary text-primary hover:bg-primary/5 font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition">
+              <i data-lucide="shopping-cart" class="text-lg"></i>
+              <span>Tambah ke Keranjang</span>
+            </button>
+
+            <!-- Beli Sekarang -->
+            <button type="button" id="btn-buy-now"
+              class="flex-1 h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
+              <i data-lucide="shopping-bag" class="text-lg"></i>
+              <span>Beli Sekarang</span>
+            </button>
           </div>
+
+          <div class="h-px bg-[#E6E9F2] mx-5 lg:mx-0 mb-3 lg:mt-3"></div>
+
+          <!-- DESKRIPSI LENGKAP -->
+          <div class="px-5 lg:px-0 pb-4">
+            <h2 class="text-[14px] font-bold text-slate-900 mb-2">Deskripsi Produk</h2>
+            <p class="text-[14px] text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(product.description || 'Merchandise resmi berlisensi organisasi. Nyaman digunakan untuk aktivitas perkuliahan maupun kegiatan kepanitiaan.')}</p>
+          </div>
+
+          <!-- INFORMASI DETAIL & SPESIFIKASI -->
+          <div class="px-5 lg:px-0 pb-4">
+            <h2 class="text-[14px] font-bold text-slate-900 mb-2.5">Spesifikasi & Informasi</h2>
+            <div class="bg-slate-50 rounded-[18px] border border-[#E6E9F2] p-4 flex flex-col gap-2.5 text-[13px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Kondisi</span>
+                <span class="font-bold text-slate-800">100% Baru (Official Merchandise)</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Status Stok</span>
+                <span class="font-bold ${(product.stock || 0) > 0 ? 'text-emerald-600' : 'text-amber-600'}">
+                  ${(product.stock || 0) > 0 ? `${product.stock} pcs Ready Stock` : 'Pre-Order / Dipesan Khusus'}
+                </span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Pengambilan</span>
+                <span class="font-bold text-slate-800">Ruang Ormawa / Dikirim</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- JAMINAN PRODUK RESMI -->
+          <div class="px-5 lg:px-0 pb-5 lg:pb-0">
+            <div class="bg-blue-50/80 rounded-[16px] border border-blue-100 p-3.5 flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-100 text-primary flex items-center justify-center shrink-0">
+                <i data-lucide="badge-check" class="text-xl"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="text-[13px] font-bold text-slate-900 leading-snug">Official Merchandise ${escapeHtml(shortName)}</h4>
+                <p class="text-[11px] text-slate-500 leading-tight mt-0.5">Penjualan mendukung kegiatan dan program kerja organisasi.</p>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
 
       <!-- PRODUK TERKAIT LAINNYA -->
       ${relatedProducts.length > 0 ? `
-        <div class="px-5 pb-6">
+        <div class="px-5 lg:px-7 pb-6 lg:mt-8">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-[15px] font-bold text-slate-900">Merchandise Lainnya</h2>
             <a href="#/market" class="text-[12px] font-semibold text-primary hover:underline">Lihat Semua</a>
           </div>
-          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2" style="scrollbar-width:none">
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0" style="scrollbar-width:none">
             ${relatedProducts.map(rel => `
               <a href="#/market/${rel.id}" data-id="${rel.id}"
-                class="product-link shrink-0 w-36 bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs block cursor-pointer">
-                <div class="w-full h-24 relative overflow-hidden bg-slate-50">
+                class="product-link shrink-0 w-36 lg:w-full bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-95 transition shadow-xs block cursor-pointer">
+                <div class="w-full h-24 lg:h-36 relative overflow-hidden bg-slate-50">
                   ${renderProductPlaceholder(rel, 'sm')}
                 </div>
-                <div class="p-2.5">
-                  <p class="text-[12px] font-bold text-slate-900 line-clamp-1 leading-tight">${escapeHtml(rel.name)}</p>
-                  <p class="text-[13px] font-extrabold text-primary mt-1">${fmtPrice(rel.price)}</p>
+                <div class="p-2.5 lg:p-3">
+                  <p class="text-[12px] lg:text-[13px] font-bold text-slate-900 line-clamp-1 leading-tight">${escapeHtml(rel.name)}</p>
+                  <p class="text-[13px] lg:text-[14px] font-extrabold text-primary mt-1">${fmtPrice(rel.price)}</p>
                 </div>
               </a>
             `).join('')}
           </div>
         </div>
       ` : ''}
-
-      <!-- TOMBOL AKSI STICKY BAWAH (2 BUTTON) -->
-      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-4 py-3 flex gap-3 z-40 shadow-lg items-center"
-           style="padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));">
-        <!-- Tambah ke Keranjang -->
-        <button type="button" id="btn-add-to-cart"
-          class="flex-1 h-12 rounded-xl border-2 border-primary text-primary hover:bg-primary/5 font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition">
-          <i data-lucide="shopping-cart" class="text-lg"></i>
-          <span>Tambah ke Keranjang</span>
-        </button>
-
-        <!-- Beli Sekarang -->
-        <button type="button" id="btn-buy-now"
-          class="flex-1 h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
-          <i data-lucide="shopping-bag" class="text-lg"></i>
-          <span>Beli Sekarang</span>
-        </button>
-      </div>
 
     </div>
   `;
@@ -576,10 +583,12 @@ export function renderCartView(org) {
   }
 
   return `
-    <div class="flex flex-col w-full min-w-0 pb-32" id="cart-view-root">
+    <div class="flex flex-col w-full min-w-0 pb-32 lg:pb-10 lg:px-7 lg:pt-6" id="cart-view-root">
+      <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        <div class="lg:col-span-7 flex flex-col">
 
       <!-- HEADER INFO -->
-      <div class="px-5 pt-4 pb-2 flex items-center justify-between">
+      <div class="px-5 lg:px-0 pt-4 lg:pt-0 pb-2 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <h1 class="text-[16px] font-extrabold text-slate-900">Daftar Barang</h1>
           <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">${totalCount} item</span>
@@ -590,7 +599,7 @@ export function renderCartView(org) {
       </div>
 
       <!-- LIST ITEM KERANJANG -->
-      <div class="px-5 flex flex-col gap-3 mt-2" id="cart-items-container">
+      <div class="px-5 lg:px-0 flex flex-col gap-3 mt-2" id="cart-items-container">
         ${items.map((item, idx) => `
           <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-3.5 flex gap-3 items-center relative shadow-xs"
             data-cart-item data-id="${item.productId}" data-variant="${escapeHtml(item.variant || '')}">
@@ -625,8 +634,11 @@ export function renderCartView(org) {
         `).join('')}
       </div>
 
+        </div>
+
+        <div class="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-4">
       <!-- RINGKASAN BIAYA -->
-      <div class="px-5 mt-5">
+      <div class="px-5 lg:px-0 mt-5 lg:mt-0">
         <h2 class="text-[14px] font-bold text-slate-900 mb-2.5">Ringkasan Pesanan</h2>
         <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-4 flex flex-col gap-2.5 text-[13px]">
           <div class="flex items-center justify-between text-slate-600">
@@ -650,7 +662,7 @@ export function renderCartView(org) {
       </div>
 
       <!-- STICKY FOOTER CHECKOUT -->
-      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3.5 z-30 shadow-lg">
+      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3.5 z-30 shadow-lg lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:rounded-[18px] lg:border lg:shadow-xs">
         <div class="flex items-center justify-between mb-2">
           <div class="flex flex-col">
             <span class="text-[11px] text-slate-400 font-medium">Total Pembayaran</span>
@@ -666,6 +678,8 @@ export function renderCartView(org) {
         </a>
       </div>
 
+        </div>
+      </div>
     </div>
   `;
 }
@@ -730,10 +744,12 @@ export function renderCheckoutView(org, productId) {
   const isGateway = !!org.treasury?.payment_gateway_enabled;
 
   return `
-    <div class="flex flex-col w-full min-w-0 pb-32" id="checkout-view-root">
+    <div class="flex flex-col w-full min-w-0 pb-32 lg:pb-10 lg:px-7 lg:pt-6" id="checkout-view-root">
+      <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        <div class="lg:col-span-7 flex flex-col">
 
       <!-- RINGKASAN BARANG -->
-      <div class="px-5 pt-4 pb-2">
+      <div class="px-5 lg:px-0 pt-4 lg:pt-0 pb-2">
         <div class="flex items-center justify-between mb-2.5">
           <h2 class="text-[15px] font-bold text-slate-900">Barang yang Dipesan</h2>
           ${isDirectBuy 
@@ -760,7 +776,7 @@ export function renderCheckoutView(org, productId) {
       </div>
 
       <!-- DATA PENERIMA & ALAMAT -->
-      <div class="px-5 pt-2 pb-2">
+      <div class="px-5 lg:px-0 pt-2 pb-2">
         <h2 class="text-[15px] font-bold text-slate-900 mb-2.5">Data Pengiriman</h2>
         <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-4 flex flex-col gap-3.5">
           <div>
@@ -787,8 +803,11 @@ export function renderCheckoutView(org, productId) {
         </div>
       </div>
 
+        </div>
+
+        <div class="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-4">
       <!-- INFORMASI & SOP METODE PEMBAYARAN -->
-      <div class="px-5 pt-2 pb-4 flex flex-col gap-3">
+      <div class="px-5 lg:px-0 pt-2 lg:pt-0 pb-4 lg:pb-0 flex flex-col gap-3">
         <h2 class="text-[15px] font-bold text-slate-900">Metode Pembayaran</h2>
 
         <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-4 flex items-start gap-3.5 shadow-2xs">
@@ -863,7 +882,7 @@ export function renderCheckoutView(org, productId) {
       </div>
 
       <!-- STICKY FOOTER CHECKOUT -->
-      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3.5 z-30 shadow-lg">
+      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3.5 z-30 shadow-lg lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:rounded-[18px] lg:border lg:shadow-xs">
         <div class="flex items-center justify-between mb-2">
           <span class="text-[13px] text-slate-500 font-medium">Total Pembayaran (${totalCount} item)</span>
           <span class="text-[18px] font-black text-primary">${fmtPrice(totalPrice)}</span>
@@ -875,6 +894,8 @@ export function renderCheckoutView(org, productId) {
         </button>
       </div>
 
+        </div>
+      </div>
     </div>
   `;
 }
@@ -895,7 +916,7 @@ export function renderPaymentView(org, productId) {
   const bankInfo = order.bankInfo || org.treasury?.bank_info || '';
 
   return `
-    <div class="flex flex-col w-full min-w-0 pb-40" id="payment-view-root">
+    <div class="flex flex-col w-full min-w-0 pb-40 lg:pb-10 lg:max-w-3xl lg:mx-auto lg:pt-6" id="payment-view-root">
 
       <!-- CARD STATUS & RINGKASAN TAGIHAN -->
       <div class="px-5 pt-4">
@@ -1060,7 +1081,7 @@ export function renderPaymentView(org, productId) {
       `)}
 
       <!-- STICKY FOOTER PEMBAYARAN -->
-      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3 z-30 flex flex-col gap-2 shadow-lg">
+      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3 z-30 flex flex-col gap-2 shadow-lg lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:mx-5 lg:mt-4 lg:rounded-[18px] lg:border lg:shadow-xs lg:p-5">
         ${isGateway ? `
           <button type="button" id="btn-confirm-gateway"
             class="w-full h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[15px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
@@ -1092,7 +1113,7 @@ export function renderPaymentView(org, productId) {
       </div>
 
       <!-- MODAL LAMPIRAN BUKTI TRANSFER -->
-      <div id="modal-upload-proof" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+      <div id="modal-upload-proof" class="fixed inset-0 z-[80] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-[24px] max-w-sm w-full p-5 border border-[#E6E9F2] shadow-2xl animate-in zoom-in-95 duration-200">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="flex items-center gap-2">

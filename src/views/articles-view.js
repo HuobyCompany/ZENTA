@@ -17,8 +17,8 @@ export function renderArticlesView(org) {
     <div class="flex flex-col w-full min-w-0 pb-6" id="articles-view-root">
 
       <!-- Bar Pencarian Cepat Tepat di Bawah Header -->
-      <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-md px-4 py-2.5 border-b border-slate-200/80 shadow-2xs">
-        <div class="relative w-full">
+      <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-md px-4 lg:px-7 py-2.5 border-b border-slate-200/80 shadow-2xs">
+        <div class="relative w-full lg:max-w-md">
           <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
             <i data-lucide="search" class="w-4 h-4"></i>
           </div>
@@ -37,7 +37,7 @@ export function renderArticlesView(org) {
       </div>
 
       <!-- Container Daftar Artikel -->
-      <div class="px-5 flex flex-col gap-3.5 pt-4" id="articles-list-container">
+      <div class="px-5 lg:px-7 flex flex-col lg:grid lg:grid-cols-2 xl:grid-cols-3 gap-3.5 lg:gap-4 pt-4 lg:pt-6" id="articles-list-container">
         ${renderArticleCards(articles)}
       </div>
 
@@ -48,7 +48,7 @@ export function renderArticlesView(org) {
 function renderArticleCards(articles) {
   if (!articles.length) {
     return `
-      <div class="bg-white rounded-[20px] p-8 border border-[#E6E9F2] text-center flex flex-col items-center gap-2 mt-2">
+      <div class="lg:col-span-full bg-white rounded-[20px] p-8 border border-[#E6E9F2] text-center flex flex-col items-center gap-2 mt-2">
         <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xl mb-1">
           <i data-lucide="newspaper"></i>
         </div>
@@ -131,9 +131,9 @@ export function renderArticleDetailView(org, articleId) {
   const shareText = encodeURIComponent(`${article.title} - ${publisher}`);
 
   return `
-    <article class="flex flex-col w-full min-w-0 bg-white pb-6" id="article-detail-root">
+    <article class="flex flex-col w-full min-w-0 bg-white pb-6 lg:bg-transparent lg:py-6 lg:px-6" id="article-detail-root">
 
-      <div class="px-5 pt-5 flex flex-col gap-3">
+      <div class="px-5 pt-5 lg:max-w-[780px] lg:mx-auto lg:w-full lg:bg-white lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:p-8 lg:shadow-xs flex flex-col gap-3">
 
         <!-- 1. JUDUL BERITA UTAMA (Headline CNN Style) -->
         <h1 class="text-[22px] sm:text-[24px] font-extrabold text-slate-900 leading-[1.3] tracking-tight">

@@ -69,7 +69,8 @@ export function renderLoginView(org, defaultTab = 'member') {
   const rememberedAdmin = getRememberMe('admin');
 
   return `
-    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] min-h-screen pb-20 overflow-y-auto" id="login-view-root">
+    <div class="flex flex-col w-full min-w-0 bg-[var(--color-bg,#F6F7FB)] min-h-screen lg:min-h-0 lg:bg-transparent lg:py-6 pb-20 lg:pb-6 overflow-y-auto lg:items-center lg:justify-center" id="login-view-root">
+      <div class="w-full flex flex-col lg:max-w-[460px] lg:rounded-[32px] lg:bg-white lg:border lg:border-[#E6E9F2] lg:shadow-xl lg:overflow-hidden">
 
       <!-- HEADER WARNA MEREK / COVER SESUAI SETTINGAN HOME -->
       <div class="w-full text-white px-5 pt-9 pb-12 relative overflow-hidden flex flex-col items-center text-center z-0" style="background: ${bannerColor};">
@@ -109,8 +110,8 @@ export function renderLoginView(org, defaultTab = 'member') {
       </div>
 
       <!-- KARTU PUTIH MELAYANG (OVERLAP HEADER) -->
-      <div class="px-5 -mt-6 relative z-20 w-full max-w-sm mx-auto">
-        <div class="bg-white rounded-[28px] p-5 sm:p-6 shadow-xl border border-slate-100 flex flex-col gap-4">
+      <div class="px-5 lg:px-0 -mt-6 lg:mt-0 relative z-20 w-full max-w-sm lg:max-w-none mx-auto">
+        <div class="bg-white rounded-[28px] lg:rounded-none p-5 sm:p-6 shadow-xl lg:shadow-none border border-slate-100 lg:border-0 flex flex-col gap-4">
 
           <!-- Tab Switcher (Masuk Anggota / Masuk Admin) -->
           <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl text-[13px] font-bold" id="login-tabs">
@@ -202,6 +203,7 @@ export function renderLoginView(org, defaultTab = 'member') {
         </div>
       </div>
 
+      </div>
     </div>
   `;
 }

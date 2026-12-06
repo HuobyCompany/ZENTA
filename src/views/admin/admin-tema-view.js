@@ -133,7 +133,7 @@ export function renderAdminTemaView(org) {
   };
 
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-4 pb-10 gap-5 bg-[var(--color-bg,#F6F7FB)]" id="admin-tema-root">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-6 pt-4 lg:pt-6 pb-10 gap-5 bg-[var(--color-bg,#F6F7FB)] lg:max-w-4xl lg:mx-auto" id="admin-tema-root">
       <form id="form-theme-settings" class="flex flex-col gap-5">
 
         <!-- 1. MINI LIVE PREVIEW -->

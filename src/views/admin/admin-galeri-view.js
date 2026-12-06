@@ -15,11 +15,11 @@ let _albumItems = [];
 export function renderAdminGaleriView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-galeri-root">
-      <div class="p-4 flex flex-col gap-4 pb-14 relative z-0">
+      <div class="p-4 lg:p-6 flex flex-col gap-4 pb-14 lg:pb-10 relative z-0">
 
         <!-- GRID ALBUM -->
-        <div class="grid grid-cols-2 gap-3" id="galeri-album-container">
-          <div class="col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+        <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4" id="galeri-album-container">
+          <div class="col-span-2 lg:col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
             <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
             <p class="text-[12px] mt-2">Memuat album...</p>
           </div>
@@ -30,14 +30,14 @@ export function renderAdminGaleriView(org) {
 
     <!-- FAB -->
     <a href="#/admin/galeri/album/tambah" id="btn-fab-galeri"
-      class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center active:scale-95 transition cursor-pointer"
+      class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center active:scale-95 transition cursor-pointer"
       aria-label="Tambah Album Galeri" title="Tambah Album Galeri">
       <i data-lucide="plus" class="text-2xl"></i>
     </a>
 
-    <!-- MODAL ISI ALBUM (Bottom Sheet) -->
-    <div id="modal-galeri-items" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden flex items-end justify-center transition-opacity">
-      <div class="w-full max-w-lg bg-white rounded-t-[28px] shadow-2xl flex flex-col animate-slide-up max-h-[calc(85vh-24px)] max-h-[calc(85dvh-24px)] relative z-50 m-0">
+    <!-- MODAL ISI ALBUM (Bottom Sheet di HP, Modal di PC) -->
+    <div id="modal-galeri-items" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[80] hidden flex items-end lg:items-center justify-center lg:p-4 transition-opacity">
+      <div class="w-full max-w-lg lg:max-w-2xl bg-white rounded-t-[28px] lg:rounded-[28px] shadow-2xl flex flex-col animate-slide-up max-h-[calc(85vh-24px)] max-h-[calc(85dvh-24px)] relative z-50 m-0">
         <div class="p-5 flex items-center justify-between border-b border-[#E6E9F2]">
           <div class="flex items-center gap-2">
             <div class="size-8 rounded-lg bg-[var(--color-primary-10)] text-primary flex items-center justify-center">

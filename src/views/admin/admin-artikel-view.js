@@ -15,11 +15,11 @@ let _editingId = null;
 export function renderAdminArtikelView(org) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-artikel-root">
-      <div class="p-4 flex flex-col gap-4 pb-14">
+      <div class="p-4 lg:p-6 flex flex-col gap-4 pb-14 lg:pb-10">
 
         <!-- LIST ARTIKEL -->
-        <div class="flex flex-col gap-3" id="artikel-list-container">
-          <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
+        <div class="flex flex-col lg:grid lg:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-4" id="artikel-list-container">
+          <div class="lg:col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
             <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
             <p class="text-[12px] mt-2">Memuat artikel...</p>
           </div>
@@ -30,7 +30,7 @@ export function renderAdminArtikelView(org) {
 
     <!-- FAB -->
     <a href="#/admin/artikel/tulis" id="btn-fab-artikel"
-      class="fixed bottom-20 right-4 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center active:scale-95 transition"
+      class="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-40 size-14 rounded-full bg-primary text-primary-contrast shadow-xl flex items-center justify-center active:scale-95 transition"
       aria-label="Tulis Artikel Baru" title="Tulis Artikel Baru">
       <i data-lucide="plus" class="text-2xl"></i>
     </a>
@@ -40,7 +40,7 @@ export function renderAdminArtikelView(org) {
 function renderArtikelList() {
   if (!_articles.length) {
     return `
-      <div class="bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2]">
+      <div class="lg:col-span-full bg-white rounded-[20px] p-8 text-center border border-[#E6E9F2]">
         <div class="size-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
           <i data-lucide="newspaper" class="text-2xl"></i>
         </div>

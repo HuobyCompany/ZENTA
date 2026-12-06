@@ -17,7 +17,7 @@ export function renderAdminKasFormView(org, { type = 'pemasukan' } = {}) {
   return `
     <div class="flex flex-col w-full flex-1 bg-[var(--color-bg,#F6F7FB)]" id="admin-kas-form-root">
       <!-- MAIN FORM CONTAINER -->
-      <div class="max-w-2xl mx-auto w-full p-4 flex flex-col gap-5 pb-6 pt-5">
+      <div class="max-w-2xl lg:max-w-3xl mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 pb-6 pt-5">
         <form id="form-admin-kas-tx" class="flex flex-col gap-5">
           <input type="hidden" id="form-tx-type" value="${_initialTxType}">
 

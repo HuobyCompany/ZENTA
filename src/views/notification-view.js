@@ -48,7 +48,7 @@ function syncBellDot() {
 export function renderNotificationView(org, { scope = 'member' } = {}) {
   _currentScope = scope === 'admin' ? 'admin' : 'member';
   return `
-    <div class="flex flex-col w-full min-w-0 px-4 pt-3 pb-6 gap-3.5" id="notifications-root" data-scope="${_currentScope}">
+    <div class="flex flex-col w-full min-w-0 px-4 lg:px-7 pt-3 lg:pt-6 pb-6 gap-3.5 lg:max-w-4xl lg:mx-auto" id="notifications-root" data-scope="${_currentScope}">
       
       <!-- TOP ACTION BAR: RINGKASAN & TANDAI DIBACA -->
       <div class="flex items-center justify-between gap-2">
