@@ -25,42 +25,27 @@ Pastikan lingkungan hosting Anda memenuhi kriteria berikut:
 
 ---
 
-## 3. Konfigurasi Database & Environment
+## 3. Konfigurasi Koneksi Database (`api/config.php`)
 
-Konfigurasi database diatur melalui environment variable agar aman dan tidak membocorkan kata sandi.
+Buka file **`api/config.php`** (sekitar baris 87–91), lalu ubah nilai default `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASS` sesuai data database hosting Anda:
 
-### Opsi A: cPanel / Shared Hosting (Melalui `.htaccess`)
-Buka file `.htaccess` di root folder hosting Anda, hapus tanda pagar (`#`) pada bagian environment, dan sesuaikan dengan data database hosting Anda:
-
-```apache
-SetEnv ORMAWA_DB_HOST localhost
-SetEnv ORMAWA_DB_PORT 3306
-SetEnv ORMAWA_DB_NAME nama_database_cpanel
-SetEnv ORMAWA_DB_USER user_database_cpanel
-SetEnv ORMAWA_DB_PASS password_user_database
-SetEnv ORMAWA_ENV production
-SetEnv ORMAWA_ALLOWED_ORIGINS https://domainanda.com
+```php
+define('DB_HOST', (string)$env('ORMAWA_DB_HOST', 'localhost'));
+define('DB_PORT', (string)$env('ORMAWA_DB_PORT', '3306'));
+define('DB_NAME', (string)$env('ORMAWA_DB_NAME', 'nama_database_anda'));
+define('DB_USER', (string)$env('ORMAWA_DB_USER', 'user_database_anda'));
+define('DB_PASS', (string)$env('ORMAWA_DB_PASS', 'password_database_anda'));
 ```
 
-### Opsi B: VPS (Nginx / Apache / Systemd)
-Set variabel lingkungan di file `/etc/environment` atau pada blok konfigurasi virtual host:
-```bash
-export ORMAWA_DB_HOST="127.0.0.1"
-export ORMAWA_DB_NAME="zenta_prod"
-export ORMAWA_DB_USER="zenta_user"
-export ORMAWA_DB_PASS="KatasandiKuatAnda"
-export ORMAWA_ENV="production"
-```
-
-### Opsi C: InfinityFree / Hosting yang Menonaktifkan `SetEnv` di `.htaccess`
-Buat file `api/env.php` (file ini otomatis dilindungi oleh `api/.htaccess` agar tidak bisa diakses publik):
+### Opsional: Pakai `api/env.php` (Tanpa Mengubah `api/config.php`)
+Jika Anda tidak ingin mengubah `api/config.php` langsung (misalnya agar aman saat `git pull`), buat file `api/env.php` (otomatis diprioritaskan oleh `appEnv()` di `api/config.php` dan dilindungi oleh `api/.htaccess`):
 ```php
 <?php
 return [
-    'ORMAWA_DB_HOST' => 'sqlXXX.infinityfree.com',
+    'ORMAWA_DB_HOST' => 'localhost',
     'ORMAWA_DB_PORT' => '3306',
-    'ORMAWA_DB_NAME' => 'if0_XXXXXXXX_zenta',
-    'ORMAWA_DB_USER' => 'if0_XXXXXXXX',
+    'ORMAWA_DB_NAME' => 'nama_database_anda',
+    'ORMAWA_DB_USER' => 'user_database_anda',
     'ORMAWA_DB_PASS' => 'password_database_anda',
     'ORMAWA_ENV'     => 'production',
 ];
