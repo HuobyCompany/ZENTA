@@ -108,7 +108,7 @@ $configText = [regex]::Replace($configText, 'define\(''DB_PORT'',\s*[^;]+;', 'de
 $configText = [regex]::Replace($configText, 'define\(''DB_NAME'',\s*[^;]+;', 'define(''DB_NAME'', (string)$env(''ORMAWA_DB_NAME'', ''' + $dbName + '''));')
 $configText = [regex]::Replace($configText, 'define\(''DB_USER'',\s*[^;]+;', 'define(''DB_USER'', (string)$env(''ORMAWA_DB_USER'', ''' + $dbUser + '''));')
 $configText = [regex]::Replace($configText, 'define\(''DB_PASS'',\s*[^;]+;', 'define(''DB_PASS'', (string)$env(''ORMAWA_DB_PASS'', ''' + $dbPass + '''));')
-Set-Content -Path $configPath -Value $configText -Encoding UTF8 -NoNewline
+[System.IO.File]::WriteAllText($configPath, $configText, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host ""
 Write-Host "==========================================" -ForegroundColor Green
