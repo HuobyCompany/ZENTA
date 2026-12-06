@@ -103,11 +103,11 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[3/3] Mengonfigurasi api/config.php..." -ForegroundColor Yellow
 $configPath = Join-Path $targetDir "api\config.php"
 $configText = Get-Content -Path $configPath -Raw -Encoding UTF8
-$configText = $configText -replace "define\('DB_HOST',\s*\(string\)\$env\('ORMAWA_DB_HOST',\s*'[^']*'\)\);", "define('DB_HOST', (string)`$env('ORMAWA_DB_HOST', '$dbHost'));"
-$configText = $configText -replace "define\('DB_PORT',\s*\(string\)\$env\('ORMAWA_DB_PORT',\s*'[^']*'\)\);", "define('DB_PORT', (string)`$env('ORMAWA_DB_PORT', '$dbPort'));"
-$configText = $configText -replace "define\('DB_NAME',\s*\(string\)\$env\('ORMAWA_DB_NAME',\s*'[^']*'\)\);", "define('DB_NAME', (string)`$env('ORMAWA_DB_NAME', '$dbName'));"
-$configText = $configText -replace "define\('DB_USER',\s*\(string\)\$env\('ORMAWA_DB_USER',\s*'[^']*'\)\);", "define('DB_USER', (string)`$env('ORMAWA_DB_USER', '$dbUser'));"
-$configText = $configText -replace "define\('DB_PASS',\s*\(string\)\$env\('ORMAWA_DB_PASS',\s*'[^']*'\)\);", "define('DB_PASS', (string)`$env('ORMAWA_DB_PASS', '$dbPass'));"
+$configText = [regex]::Replace($configText, 'define\(''DB_HOST'',\s*[^;]+;', 'define(''DB_HOST'', (string)$env(''ORMAWA_DB_HOST'', ''' + $dbHost + '''));')
+$configText = [regex]::Replace($configText, 'define\(''DB_PORT'',\s*[^;]+;', 'define(''DB_PORT'', (string)$env(''ORMAWA_DB_PORT'', ''' + $dbPort + '''));')
+$configText = [regex]::Replace($configText, 'define\(''DB_NAME'',\s*[^;]+;', 'define(''DB_NAME'', (string)$env(''ORMAWA_DB_NAME'', ''' + $dbName + '''));')
+$configText = [regex]::Replace($configText, 'define\(''DB_USER'',\s*[^;]+;', 'define(''DB_USER'', (string)$env(''ORMAWA_DB_USER'', ''' + $dbUser + '''));')
+$configText = [regex]::Replace($configText, 'define\(''DB_PASS'',\s*[^;]+;', 'define(''DB_PASS'', (string)$env(''ORMAWA_DB_PASS'', ''' + $dbPass + '''));')
 Set-Content -Path $configPath -Value $configText -Encoding UTF8 -NoNewline
 
 Write-Host ""
