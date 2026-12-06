@@ -361,8 +361,8 @@ export function attachLoginListeners(defaultTab = 'member') {
         setTimeout(() => {
           document.getElementById('btn-submit-change-pwd-sheet')?.addEventListener('click', async () => {
             const newPwd = document.getElementById('admin-sheet-new-password')?.value.trim();
-            if (!newPwd || newPwd.length < 6) {
-              showToast('Kata sandi minimal 6 karakter', 'error');
+            if (!newPwd || newPwd.length < 8) {
+              showToast('Kata sandi minimal 8 karakter', 'error');
               return;
             }
             const changeRes = await adminAuth.changePassword(newPwd);
