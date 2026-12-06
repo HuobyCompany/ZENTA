@@ -30,7 +30,24 @@
 
 ---
 
-## Instalasi Cepat (Lokal / XAMPP & Hosting)
+## Instalasi Otomatis 1 Command (Windows & macOS)
+
+Pastikan **Git**, **PHP**, dan **MySQL** (XAMPP / Laragon / Homebrew / MAMP) sudah terpasang dan service MySQL berjalan, lalu jalankan 1 perintah berikut di terminal:
+
+- **Windows (PowerShell):**
+  ```powershell
+  irm https://raw.githubusercontent.com/HuobyCompany/ZENTA/main/install.ps1 | iex
+  ```
+- **macOS / Linux (Terminal):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/HuobyCompany/ZENTA/main/install.sh | bash
+  ```
+
+Installer otomatis meng-clone repository, membuat database, mengimpor `database/zenta_clean_schema.sql`, serta mengatur koneksi langsung di `api/config.php`.
+
+---
+
+## Instalasi Manual (Lokal / XAMPP & Hosting)
 
 1. **Siapkan Database**:
    - Buat database MySQL baru (misal: `zenta_db`).
