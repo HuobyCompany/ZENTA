@@ -753,7 +753,7 @@ try {
                     'logo' => $org['logo'] ?? '',
                     'banner' => $org['banner'] ?? ''
                 ],
-                'labels' => $labels ?: [],
+                'labels' => (object)($labels ?: []),
                 'features' => $features ?: [
                     'events' => true,
                     'structure' => true,

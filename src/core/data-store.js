@@ -105,8 +105,11 @@ class DataStore {
    * Get dynamic dictionary label based on org customization
    */
   getLabel(key, fallbackText) {
-    if (!this.currentOrg || !this.currentOrg.labels) return fallbackText;
-    return this.currentOrg.labels[key] || fallbackText;
+    const labels = this.currentOrg?.labels;
+    if (!labels || typeof labels !== 'object' || Array.isArray(labels)) return fallbackText;
+    if (!Object.prototype.hasOwnProperty.call(labels, key)) return fallbackText;
+    const val = labels[key];
+    return (typeof val === 'string' && val.trim() !== '') ? val : fallbackText;
   }
 
   /**
