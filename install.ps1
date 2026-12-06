@@ -7,6 +7,8 @@ Write-Host ""
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host "   ZENTA - 1-Command Installer (Windows)  " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
+Write-Host "Petunjuk: Tekan [Enter] untuk memakai nilai bawaan di dalam [...]," -ForegroundColor DarkGray
+Write-Host "          atau ketik nilai Anda lalu tekan [Enter]." -ForegroundColor DarkGray
 Write-Host ""
 
 # 1. Cek Git
@@ -53,7 +55,7 @@ if ([string]::IsNullOrWhiteSpace($dbName)) { $dbName = "zenta" }
 $dbUser = Read-Host "Username MySQL [root]"
 if ([string]::IsNullOrWhiteSpace($dbUser)) { $dbUser = "root" }
 
-$dbPass = Read-Host "Password MySQL (kosongkan jika tidak ada)"
+$dbPass = Read-Host "Password MySQL (langsung tekan [Enter] jika tanpa password)"
 
 # 4. Clone Repository ZENTA
 Write-Host ""

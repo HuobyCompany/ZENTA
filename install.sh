@@ -8,6 +8,8 @@ echo ""
 echo "=========================================="
 echo "   ZENTA - 1-Command Installer (macOS)    "
 echo "=========================================="
+echo "Petunjuk: Tekan [Enter] untuk memakai nilai bawaan di dalam [...],"
+echo "          atau ketik nilai Anda lalu tekan [Enter]."
 echo ""
 
 # 1. Cek Git & PHP
@@ -66,7 +68,7 @@ DB_NAME="${DB_NAME:-zenta}"
 read -r -p "Username MySQL [root]: " DB_USER < /dev/tty || true
 DB_USER="${DB_USER:-root}"
 
-read -r -s -p "Password MySQL (kosongkan jika tidak ada): " DB_PASS < /dev/tty || true
+read -r -s -p "Password MySQL (langsung tekan [Enter] jika tanpa password): " DB_PASS < /dev/tty || true
 echo ""
 
 # 4. Clone Repository ZENTA
