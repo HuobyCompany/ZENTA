@@ -27,7 +27,9 @@ Pastikan lingkungan hosting Anda memenuhi kriteria berikut:
 
 ## 3. Konfigurasi Koneksi Database (`api/config.php`)
 
-Buka file **`api/config.php`** (sekitar baris 87–91), lalu ubah nilai default `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASS` sesuai data database hosting Anda:
+Pengaturan koneksi database **hanya** dilakukan langsung di file **`api/config.php`** (baris 87–91). Tidak perlu membuat file `.env` maupun `api/env.php`.
+
+Ubah nilai default `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASS` di `api/config.php` sesuai data database hosting Anda:
 
 ```php
 define('DB_HOST', (string)$env('ORMAWA_DB_HOST', 'localhost'));
@@ -35,20 +37,6 @@ define('DB_PORT', (string)$env('ORMAWA_DB_PORT', '3306'));
 define('DB_NAME', (string)$env('ORMAWA_DB_NAME', 'nama_database_anda'));
 define('DB_USER', (string)$env('ORMAWA_DB_USER', 'user_database_anda'));
 define('DB_PASS', (string)$env('ORMAWA_DB_PASS', 'password_database_anda'));
-```
-
-### Opsional: Pakai `api/env.php` (Tanpa Mengubah `api/config.php`)
-Jika Anda tidak ingin mengubah `api/config.php` langsung (misalnya agar aman saat `git pull`), buat file `api/env.php` (otomatis diprioritaskan oleh `appEnv()` di `api/config.php` dan dilindungi oleh `api/.htaccess`):
-```php
-<?php
-return [
-    'ORMAWA_DB_HOST' => 'localhost',
-    'ORMAWA_DB_PORT' => '3306',
-    'ORMAWA_DB_NAME' => 'nama_database_anda',
-    'ORMAWA_DB_USER' => 'user_database_anda',
-    'ORMAWA_DB_PASS' => 'password_database_anda',
-    'ORMAWA_ENV'     => 'production',
-];
 ```
 
 ---

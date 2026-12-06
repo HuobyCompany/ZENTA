@@ -1435,4 +1435,4 @@ INSERT IGNORE INTO `organizations` (`id`, `name`, `short_name`, `slug`, `descrip
 (1, 'ZENTA Organization', 'ZENTA', 'zenta', 'Platform Manajemen Organisasi, Event Ticketing & Keuangan', '{"events":true,"structure":true,"gallery":true,"join":true,"about":true,"contact":true,"login":true}', '["hero","stats","about_preview","events_upcoming","leadership_preview","gallery_preview","cta_join"]', 'active');
 
 INSERT IGNORE INTO `admin_users` (`id`, `organization_id`, `name`, `email`, `password_hash`, `is_super_admin`, `is_active`, `must_change_password`) VALUES
-(1, 1, 'Super Admin ZENTA', 'admin@zenta.local', '/ScgC', 1, 1, 1);
+(1, 1, 'Super Admin ZENTA', 'admin@zenta.local', '$2y$12$2xiBmbwAAzNlwjkfdz08eestFyySdckhsqXlNfLN2kLn5Jci/ScgC', 1, 1, 1);

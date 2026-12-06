@@ -38,7 +38,7 @@
      - **Email Admin:** `admin@zenta.local`
      - **Password Default:** `admin123` *(wajib segera diganti setelah login pertama)*
 2. **Konfigurasi Koneksi Database**:
-   - Buka **`api/config.php`** (baris 87–91) dan sesuaikan `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASS` (atau buat `api/env.php` — lihat [DEPLOY.md](DEPLOY.md)).
+   - Buka **`api/config.php`** (baris 87–91) dan sesuaikan `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, serta `DB_PASS` langsung di file tersebut. Tidak perlu membuat file `.env` atau `api/env.php` (lihat [DEPLOY.md](DEPLOY.md)).
 3. **Akses Aplikasi**:
    - Buka website melalui `https://` (wajib HTTPS agar kamera QR/Face Recognition dan PWA *Install App* berfungsi).
 
