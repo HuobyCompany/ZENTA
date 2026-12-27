@@ -8,6 +8,10 @@ import { showToast } from '../../components/toast.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
 import { bottomSheet } from '../../components/bottom-sheet.js';
 import { refreshIcons } from '../../core/icons.js';
+import { store } from '../../core/data-store.js';
+import { renderEmptyState } from '../../components/empty-state.js';
+import { renderListSkeleton } from '../../components/skeleton.js';
+import { animateRollingNumber, animateLayoutChange, applyStagger } from '../../core/motion.js';
 
 let _membersList = [];
 let _activeTab = 'members'; // 'members' | 'verification'
@@ -50,16 +54,13 @@ export function renderAdminAnggotaView() {
           <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
             <i data-lucide="search" class="w-4 h-4"></i>
           </span>
-          <input type="text" id="admin-member-search" placeholder="Cari nama, NIM, jabatan, atau prodi..."
+          <input type="text" id="admin-member-search" placeholder="Cari nama, ${escapeHtml(store.getAcademicLabels().student_id_label)}, jabatan, atau ${escapeHtml(store.getAcademicLabels().major_label.toLowerCase())}..."
             class="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-xs sm:text-[13px] text-slate-900 transition shadow-2xs">
         </div>
 
         <!-- Member List Cards -->
         <div class="flex flex-col lg:grid lg:grid-cols-2 gap-2.5 lg:gap-3.5 w-full" id="admin-members-container">
-          <div class="lg:col-span-2 p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
-            <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-primary"></i>
-            <p class="text-xs">Memuat daftar anggota...</p>
-          </div>
+          <div class="lg:col-span-2">${renderListSkeleton(4)}</div>
         </div>
 
         <!-- STICKY FAB STACK (EXPORT & TAMBAH ANGGOTA) -->
@@ -116,10 +117,7 @@ export function renderAdminAnggotaView() {
 
         <!-- Verification Requests List -->
         <div id="verifikasi-requests-list" class="flex flex-col gap-3 min-h-[160px] w-full">
-          <div class="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2 w-full">
-            <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-primary"></i>
-            <span class="text-xs">Memuat data verifikasi...</span>
-          </div>
+          ${renderListSkeleton(3)}
         </div>
 
       </div>
@@ -156,9 +154,15 @@ export function renderAdminAnggotaView() {
 function renderMembersListCards(members) {
   if (!members || !members.length) {
     return `
-      <div class="lg:col-span-2 p-10 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-2">
-        <i data-lucide="users" class="w-8 h-8 text-slate-300"></i>
-        <p class="text-xs font-medium text-slate-500">Tidak ada data anggota ditemukan</p>
+      <div class="lg:col-span-2">
+        ${renderEmptyState({
+          icon: 'users',
+          title: 'Tidak Ada Data Anggota',
+          description: 'Belum ada anggota yang terdaftar atau sesuai dengan pencarian Anda.',
+          actionText: 'Tambah Anggota',
+          actionUrl: '#/admin/anggota/tambah',
+          actionIcon: 'user-plus'
+        })}
       </div>
     `;
   }
@@ -191,7 +195,7 @@ function renderMembersListCards(members) {
     }
 
     return `
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex flex-col gap-3 shadow-2xs hover:border-slate-300 transition">
+      <div data-layout-id="member-${m.id}" class="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex flex-col gap-3 shadow-2xs hover:border-slate-300 transition">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-start gap-3 min-w-0 flex-1">
             <div class="size-11 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-2xs">
@@ -352,12 +356,13 @@ function renderMemberBillsBottomSheet(member) {
 }
 
 function getProfileRequestDiffRows(r) {
+  const acad = store.getAcademicLabels();
   const defs = [
     { label: 'Nama Lengkap', before: r.current_name, after: r.requested_name },
-    { label: 'NIM', before: r.current_nim, after: r.requested_nim },
-    { label: 'Fakultas', before: r.current_faculty, after: r.requested_faculty },
-    { label: 'Program Studi', before: r.current_major, after: r.requested_major },
-    { label: 'Angkatan', before: r.current_year ? String(r.current_year) : '', after: r.requested_year ? String(r.requested_year) : '', numeric: true },
+    { label: acad.student_id_label, before: r.current_nim, after: r.requested_nim },
+    { label: acad.faculty_label, before: r.current_faculty, after: r.requested_faculty },
+    { label: acad.major_label, before: r.current_major, after: r.requested_major },
+    { label: acad.batch_label, before: r.current_year ? String(r.current_year) : '', after: r.requested_year ? String(r.requested_year) : '', numeric: true },
     { label: 'Email', before: r.current_email, after: r.requested_email },
     { label: 'WhatsApp', before: r.current_phone, after: r.requested_phone }
   ];
@@ -419,7 +424,7 @@ function renderVerificationList(requests) {
             <div class="min-w-0">
               <div class="font-bold text-slate-900 text-sm truncate leading-snug">${escapeHtml(r.current_name || 'Anggota')}</div>
               <div class="text-xs text-slate-400 font-mono mt-0.5 truncate">
-                ID: ${escapeHtml(r.member_number || '-')} ${r.nim ? `· NIM: ${escapeHtml(r.nim)}` : ''}
+                ID: ${escapeHtml(r.member_number || '-')} ${r.nim ? `· ${escapeHtml(store.getAcademicLabels().student_id_label)}: ${escapeHtml(r.nim)}` : ''}
               </div>
             </div>
           </div>
@@ -766,8 +771,11 @@ export async function attachAdminAnggotaListeners() {
       });
       const data = await res.json();
       _membersList = data.members || [];
-      if (countBadge) countBadge.textContent = _membersList.length;
-      if (container) container.innerHTML = renderMembersListCards(_membersList);
+      if (countBadge) animateRollingNumber(countBadge, _membersList.length, { startValue: 0 });
+      if (container) {
+        container.innerHTML = renderMembersListCards(_membersList);
+        applyStagger(container, '[data-layout-id]', { delayStep: 45, maxItems: 14 });
+      }
       refreshIcons();
       bindMemberActionButtons();
     } catch (err) {
@@ -860,7 +868,11 @@ export async function attachAdminAnggotaListeners() {
       (m.major || '').toLowerCase().includes(q) ||
       (m.rfid_tag || '').toLowerCase().includes(q)
     );
-    if (container) container.innerHTML = renderMembersListCards(filtered);
+    if (container) {
+      animateLayoutChange(container, () => {
+        container.innerHTML = renderMembersListCards(filtered);
+      }, '[data-layout-id]');
+    }
     refreshIcons();
     bindMemberActionButtons();
   });

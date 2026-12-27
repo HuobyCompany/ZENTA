@@ -30,8 +30,8 @@ export function renderTopBar({ org, view, param }) {
             aria-label="Bilah Atas">
       <div class="flex items-center gap-3 min-w-0 flex-1">
         ${isHome ? `
-          <button type="button" id="btn-public-sidebar-toggle"
-                  class="flex lg:hidden items-center gap-2.5 px-2 py-1 -ml-2 rounded-full hover:bg-black/5 active:scale-95 transition min-w-0 group text-left"
+          <button type="button" id="btn-public-sidebar-toggle" data-no-fx="1"
+                  class="flex lg:hidden items-center gap-2.5 px-2 py-1 -ml-2 rounded-full hover:bg-black/5 active:scale-95 transition min-w-0 group text-left cursor-pointer"
                   aria-label="Buka menu navigasi ${escapeHtml(shortName)}">
             <span class="flex items-center justify-center shrink-0 pl-1 transition-colors"
                   style="color: var(--color-header-text, #0F1B3D);">
@@ -48,7 +48,7 @@ export function renderTopBar({ org, view, param }) {
           </div>
         ` : `
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <button type="button" class="size-10 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0"
+            <button type="button" data-no-fx="1" class="size-10 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0 cursor-pointer"
                     style="color: var(--color-header-text, #0F1B3D);"
                     id="btn-topbar-back" aria-label="Kembali">
               <i data-lucide="chevron-left" class="w-5 h-5"></i>
@@ -63,8 +63,8 @@ export function renderTopBar({ org, view, param }) {
 
       <!-- Right Action: Tombol Lonceng Pengumuman -->
       <div class="flex items-center gap-1 shrink-0">
-        <button type="button" id="btn-topbar-bell"
-                class="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition relative"
+        <button type="button" id="btn-topbar-bell" data-no-fx="1"
+                class="w-10 h-10 rounded-full hover:bg-black/5 flex items-center justify-center active:scale-95 transition relative cursor-pointer"
                 style="color: var(--color-header-text, #0F1B3D);"
                 aria-label="Pengumuman dan notifikasi">
           <i data-lucide="bell" class="w-5 h-5"></i>

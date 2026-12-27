@@ -3,6 +3,7 @@
  * Konfigurasi dinamis identitas, logo, banner sampul (16:9), warna branding, kamus istilah, dan fitur aktif untuk semua jenis ormawa.
  */
 import { escapeHtml } from '../../core/utils.js';
+import { EDUCATION_PRESETS, SCHOOL_ACADEMIC_TEMPLATES, DEFAULT_UNIVERSITY_FACULTIES, getAcademicLabels } from '../../core/education-presets.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { store } from '../../core/data-store.js';
 import { updateFavicon } from '../../core/theme-engine.js';
@@ -35,6 +36,7 @@ function cleanEditorText(val) {
 export function renderAdminOrganisasiView(org) {
   const meta = org?.meta || {};
   const labels = org?.labels || {};
+  const acad = getAcademicLabels(org);
   const extraSocials = labels?.socials || {};
   const features = org?.features || {};
 
@@ -68,21 +70,42 @@ export function renderAdminOrganisasiView(org) {
           </div>
 
           <div class="flex flex-col gap-3.5">
+            <!-- JENJANG PENDIDIKAN (PRESET MODE) -->
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1.5">Jenjang Pendidikan (Preset Istilah)</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label class="flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition ${!acad.isSchool ? 'border-primary bg-[var(--color-primary-10)]' : 'border-[#E6E9F2] hover:border-slate-300'} has-[:checked]:border-primary has-[:checked]:bg-[var(--color-primary-10)]">
+                  <input type="radio" name="education-level" value="university" class="mt-0.5 accent-primary" ${!acad.isSchool ? 'checked' : ''}>
+                  <div class="min-w-0">
+                    <div class="text-[12px] font-extrabold text-slate-900">Perguruan Tinggi (Kampus)</div>
+                    <div class="text-[11px] text-slate-500 leading-snug mt-0.5">BEM, HIMA, UKM · NIM, Fakultas, Program Studi</div>
+                  </div>
+                </label>
+                <label class="flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition ${acad.isSchool ? 'border-primary bg-[var(--color-primary-10)]' : 'border-[#E6E9F2] hover:border-slate-300'} has-[:checked]:border-primary has-[:checked]:bg-[var(--color-primary-10)]">
+                  <input type="radio" name="education-level" value="school" class="mt-0.5 accent-primary" ${acad.isSchool ? 'checked' : ''}>
+                  <div class="min-w-0">
+                    <div class="text-[12px] font-extrabold text-slate-900">SMA / SMK / MA Sederajat</div>
+                    <div class="text-[11px] text-slate-500 leading-snug mt-0.5">OSIS, MPK, Ekskul · NIS, Jurusan, Kelas</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
             <div>
               <label class="block text-[12px] font-bold text-slate-700 mb-1">Nama Lengkap Organisasi</label>
-              <input type="text" id="org-name" required value="${escapeHtml(meta.name || '')}" placeholder="Contoh: Badan Eksekutif Mahasiswa Universitas ..."
+              <input type="text" id="org-name" required value="${escapeHtml(meta.name || '')}" placeholder="Contoh: Badan Eksekutif Mahasiswa / OSIS SMA..."
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-medium">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-[12px] font-bold text-slate-700 mb-1">Nama Singkat / Singkatan</label>
-                <input type="text" id="org-short-name" required value="${escapeHtml(meta.shortName || '')}" placeholder="Contoh: BEM, HMTI, MAPALA"
+                <input type="text" id="org-short-name" required value="${escapeHtml(meta.shortName || '')}" placeholder="Contoh: BEM, HMTI, OSIS, MPK"
                   class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold">
               </div>
               <div>
-                <label class="block text-[12px] font-bold text-slate-700 mb-1">Institusi / Kampus</label>
-                <input type="text" id="org-campus" value="${escapeHtml(meta.campus || 'Kampus')}" placeholder="Contoh: Universitas Indonesia"
+                <label class="block text-[12px] font-bold text-slate-700 mb-1" id="label-org-campus-title">Nama ${escapeHtml(acad.institution_label)}</label>
+                <input type="text" id="org-campus" value="${escapeHtml(meta.campus || acad.institution_label)}" placeholder="${escapeHtml(acad.campus_placeholder)}"
                   class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-medium">
               </div>
             </div>
@@ -153,35 +176,45 @@ export function renderAdminOrganisasiView(org) {
           </div>
         </div>
 
-        <!-- 1B. PROGRAM STUDI & FAKULTAS INTERAKTIF -->
+        <!-- 1B. FAKULTAS/JURUSAN & PRODI/KELAS INTERAKTIF -->
         <div class="bg-white rounded-2xl border border-[#E6E9F2] p-4 sm:p-5 flex flex-col gap-4 shadow-2xs">
-          <div class="text-[14px] font-extrabold text-slate-900 border-b border-[#E6E9F2] pb-2.5 flex items-center justify-between">
+          <div class="text-[14px] font-extrabold text-slate-900 border-b border-[#E6E9F2] pb-2.5 flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
               <i data-lucide="graduation-cap" class="text-primary"></i>
-              <span>Fakultas &amp; Program Studi (Prodi)</span>
+              <span id="acad-section-title">${escapeHtml(acad.faculty_label)} &amp; ${escapeHtml(acad.major_label)}</span>
             </div>
-            <span class="text-[11px] font-bold text-slate-400">Akademik Kampus</span>
+            <span id="acad-section-badge" class="text-[11px] font-bold text-slate-400">${acad.isSchool ? 'Akademik Sekolah' : 'Akademik Kampus'}</span>
           </div>
-          <p class="text-[12px] text-slate-500 leading-relaxed">
-            Kelola daftar fakultas dan program studi masing-masing secara terstruktur. Anda dapat menambah fakultas baru dan menambahkan prodi di bawah tiap fakultas.
-          </p>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p class="text-[12px] text-slate-500 leading-relaxed flex-1 min-w-[220px]" id="acad-section-desc">
+              Kelola daftar ${escapeHtml(acad.faculty_label.toLowerCase())} dan ${escapeHtml(acad.major_label.toLowerCase())} secara terstruktur.
+            </p>
+            <div class="flex items-center gap-1.5 flex-wrap" id="acad-template-actions">
+              <button type="button" id="btn-apply-template-sma" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 text-[11px] font-bold transition cursor-pointer ${acad.isSchool ? '' : 'hidden'}">
+                Template SMA
+              </button>
+              <button type="button" id="btn-apply-template-smk" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 text-[11px] font-bold transition cursor-pointer ${acad.isSchool ? '' : 'hidden'}">
+                Template SMK
+              </button>
+            </div>
+          </div>
 
-          <!-- List Container Fakultas & Prodi -->
+          <!-- List Container -->
           <div id="faculty-prodi-container" class="flex flex-col gap-3">
             <!-- Diisi secara dinamis via JS -->
           </div>
 
-          <!-- Form Tambah Fakultas Baru -->
+          <!-- Form Tambah Level 1 Baru -->
           <div class="p-3.5 rounded-xl border border-dashed border-primary/40 bg-primary/5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div class="relative flex-1">
               <i data-lucide="building-2" class="w-4 h-4 text-primary absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="input-new-faculty" placeholder="Nama Fakultas Baru (Contoh: Fakultas Kedokteran)..."
+              <input type="text" id="input-new-faculty" placeholder="Nama ${escapeHtml(acad.faculty_label)} Baru (${acad.isSchool ? 'Contoh: RPL, TKJ, MIPA' : 'Contoh: Fakultas Teknik'})..."
                 class="w-full h-10 pl-9 pr-3 rounded-lg border border-[#E6E9F2] bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-primary">
             </div>
             <button type="button" id="btn-add-faculty"
               class="h-10 px-4 rounded-lg bg-primary hover:bg-primary/95 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 shrink-0 cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Tambah Fakultas</span>
+              <span id="btn-add-faculty-label">Tambah ${escapeHtml(acad.faculty_label)}</span>
             </button>
           </div>
         </div>
@@ -313,26 +346,62 @@ export function renderAdminOrganisasiView(org) {
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Anggota</label>
-              <input type="text" id="label-member" value="${escapeHtml(labels.member || 'Anggota')}" placeholder="Contoh: Anggota / Warga / Kader / Relawan"
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Nomor Induk</label>
+              <input type="text" id="label-student-id" value="${escapeHtml(acad.student_id_label)}" placeholder="Contoh: NIM / NIS / NISN"
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
             </div>
 
             <div>
-              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Divisi / Bagian</label>
-              <input type="text" id="label-division" value="${escapeHtml(labels.division || 'Divisi')}" placeholder="Contoh: Divisi / Departemen / Bidang / Biro"
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Institusi</label>
+              <input type="text" id="label-institution" value="${escapeHtml(acad.institution_label)}" placeholder="Contoh: Kampus / Sekolah"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Unit Level 1 (Fakultas / Jurusan)</label>
+              <input type="text" id="label-faculty" value="${escapeHtml(acad.faculty_label)}" placeholder="Contoh: Fakultas / Jurusan / Peminatan"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Unit Level 2 (Prodi / Kelas)</label>
+              <input type="text" id="label-major" value="${escapeHtml(acad.major_label)}" placeholder="Contoh: Program Studi / Kelas"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Peserta (Mahasiswa / Siswa)</label>
+              <input type="text" id="label-member-type" value="${escapeHtml(acad.member_type_label)}" placeholder="Contoh: Mahasiswa / Siswa / Pelajar"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Tahun Masuk</label>
+              <input type="text" id="label-batch" value="${escapeHtml(acad.batch_label)}" placeholder="Contoh: Angkatan / Tahun Masuk"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Anggota</label>
+              <input type="text" id="label-member" value="${escapeHtml(acad.member)}" placeholder="Contoh: Anggota / Warga / Kader / Relawan"
+                class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
+            </div>
+
+            <div>
+              <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Divisi / Sekbid</label>
+              <input type="text" id="label-division" value="${escapeHtml(acad.division)}" placeholder="Contoh: Divisi / Sekbid / Departemen / Bidang"
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
             </div>
 
             <div>
               <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Pengurus</label>
-              <input type="text" id="label-leadership" value="${escapeHtml(labels.leadership || 'Pengurus')}" placeholder="Contoh: Pengurus / BPH / Kabinet / Presidium"
+              <input type="text" id="label-leadership" value="${escapeHtml(acad.leadership)}" placeholder="Contoh: Pengurus / BPH / Kabinet / Presidium"
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
             </div>
 
             <div>
               <label class="block text-[12px] font-bold text-slate-700 mb-1">Sebutan Acara / Agenda</label>
-              <input type="text" id="label-event" value="${escapeHtml(labels.event || 'Kegiatan')}" placeholder="Contoh: Kegiatan / Program Kerja / Proker / Event"
+              <input type="text" id="label-event" value="${escapeHtml(acad.event)}" placeholder="Contoh: Kegiatan / Program Kerja / Proker / Event"
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-[13px] focus:outline-none focus:border-primary font-bold text-slate-800">
             </div>
           </div>
@@ -386,31 +455,59 @@ export function renderAdminOrganisasiView(org) {
 export function attachAdminOrganisasiListeners(org = null) {
   const form = document.getElementById('form-org-settings');
   const saveBtn = document.getElementById('btn-save-org-settings');
+  let activeAcad = getAcademicLabels(org);
 
-  // --- FAKULTAS & PROGRAM STUDI INTERAKTIF ---
-  const defaultFacultyMajors = {
-    "Fakultas Hukum": ["Ilmu Hukum"],
-    "Fakultas Ekonomi dan Bisnis": ["Akuntansi", "Manajemen"],
-    "Fakultas Teknik": ["Teknik Industri", "Teknik Kimia", "Teknik Lingkungan", "Teknik Perminyakan"],
-    "Fakultas Ilmu Komputer": ["Informatika"],
-    "Fakultas Ilmu Komunikasi": ["Ilmu Komunikasi"],
-    "Fakultas Psikologi": ["Psikologi"],
-    "Fakultas Ilmu Pendidikan": ["Pendidikan Guru Sekolah Dasar", "Pendidikan Kepelatihan Olahraga"]
-  };
-
+  // --- FAKULTAS/JURUSAN & PRODI/KELAS INTERAKTIF ---
   const rawFacultyMajors = org?.labels?.faculty_majors || org?.meta?.faculty_majors;
+  const fallbackMajors = activeAcad.isSchool ? SCHOOL_ACADEMIC_TEMPLATES.smk : DEFAULT_UNIVERSITY_FACULTIES;
   let stateFacultyMajors = (rawFacultyMajors && typeof rawFacultyMajors === 'object' && Object.keys(rawFacultyMajors).length > 0)
     ? JSON.parse(JSON.stringify(rawFacultyMajors))
-    : JSON.parse(JSON.stringify(defaultFacultyMajors));
+    : JSON.parse(JSON.stringify(fallbackMajors));
 
   const container = document.getElementById('faculty-prodi-container');
+  const getLiveAcadLabels = () => {
+    const level = document.querySelector('input[name="education-level"]:checked')?.value === 'school' ? 'school' : 'university';
+    const preset = EDUCATION_PRESETS[level];
+    return {
+      level,
+      isSchool: level === 'school',
+      facultyLabel: document.getElementById('label-faculty')?.value.trim() || preset.faculty_label,
+      majorLabel: document.getElementById('label-major')?.value.trim() || preset.major_label,
+      institutionLabel: document.getElementById('label-institution')?.value.trim() || preset.institution_label
+    };
+  };
+
+  function syncAcademicSectionUi() {
+    const live = getLiveAcadLabels();
+    const titleEl = document.getElementById('acad-section-title');
+    const badgeEl = document.getElementById('acad-section-badge');
+    const descEl = document.getElementById('acad-section-desc');
+    const campusTitleEl = document.getElementById('label-org-campus-title');
+    const addFacBtnLabel = document.getElementById('btn-add-faculty-label');
+    const inpNewFac = document.getElementById('input-new-faculty');
+    const btnSma = document.getElementById('btn-apply-template-sma');
+    const btnSmk = document.getElementById('btn-apply-template-smk');
+
+    if (titleEl) titleEl.textContent = `${live.facultyLabel} & ${live.majorLabel}`;
+    if (badgeEl) badgeEl.textContent = live.isSchool ? 'Akademik Sekolah' : 'Akademik Kampus';
+    if (descEl) descEl.textContent = `Kelola daftar ${live.facultyLabel.toLowerCase()} dan ${live.majorLabel.toLowerCase()} secara terstruktur.`;
+    if (campusTitleEl) campusTitleEl.textContent = `Nama ${live.institutionLabel}`;
+    if (addFacBtnLabel) addFacBtnLabel.textContent = `Tambah ${live.facultyLabel}`;
+    if (inpNewFac) {
+      inpNewFac.placeholder = `Nama ${live.facultyLabel} Baru (${live.isSchool ? 'Contoh: RPL, TKJ, MIPA' : 'Contoh: Fakultas Teknik'})...`;
+    }
+    btnSma?.classList.toggle('hidden', !live.isSchool);
+    btnSmk?.classList.toggle('hidden', !live.isSchool);
+  }
+
   function renderFacultyCards() {
     if (!container) return;
+    const { facultyLabel, majorLabel } = getLiveAcadLabels();
     const facNames = Object.keys(stateFacultyMajors);
     if (facNames.length === 0) {
       container.innerHTML = `
         <div class="p-6 text-center text-slate-400 bg-slate-50 border border-slate-200/80 rounded-xl text-xs">
-          Belum ada fakultas. Silakan tambahkan fakultas baru di bawah.
+          Belum ada ${escapeHtml(facultyLabel.toLowerCase())}. Silakan tambahkan ${escapeHtml(facultyLabel.toLowerCase())} baru di bawah.
         </div>
       `;
       return;
@@ -420,7 +517,7 @@ export function attachAdminOrganisasiListeners(org = null) {
       const prodis = stateFacultyMajors[facName] || [];
       return `
         <div class="faculty-card rounded-xl border border-[#E6E9F2] bg-slate-50/70 p-3.5 flex flex-col gap-2.5 transition hover:border-slate-300" data-fac-name="${escapeHtml(facName)}">
-          <!-- Header Fakultas -->
+          <!-- Header Level 1 -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0 flex-1">
               <div class="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
@@ -430,34 +527,34 @@ export function attachAdminOrganisasiListeners(org = null) {
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-[10px] font-bold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
-                ${prodis.length} Prodi
+                ${prodis.length} ${escapeHtml(majorLabel)}
               </span>
-              <button type="button" class="btn-delete-faculty size-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer" data-fac-name="${escapeHtml(facName)}" title="Hapus Fakultas">
+              <button type="button" class="btn-delete-faculty size-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer" data-fac-name="${escapeHtml(facName)}" title="Hapus ${escapeHtml(facultyLabel)}">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </div>
 
-          <!-- Prodi Chips List -->
+          <!-- Level 2 Chips List -->
           <div class="flex flex-wrap gap-1.5 min-h-[30px] items-center">
             ${prodis.length === 0 ? `
-              <span class="text-[11px] text-slate-400 italic">Belum ada program studi di fakultas ini</span>
+              <span class="text-[11px] text-slate-400 italic">Belum ada ${escapeHtml(majorLabel.toLowerCase())} di ${escapeHtml(facultyLabel.toLowerCase())} ini</span>
             ` : prodis.map((p, pIdx) => `
               <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-white border border-[#E6E9F2] shadow-2xs text-xs font-semibold text-slate-800 transition">
                 <span>${escapeHtml(p)}</span>
-                <button type="button" class="btn-delete-prodi size-4 rounded-full text-slate-400 hover:text-white hover:bg-rose-500 flex items-center justify-center transition cursor-pointer" data-fac-name="${escapeHtml(facName)}" data-prodi-idx="${pIdx}" title="Hapus prodi">
+                <button type="button" class="btn-delete-prodi size-4 rounded-full text-slate-400 hover:text-white hover:bg-rose-500 flex items-center justify-center transition cursor-pointer" data-fac-name="${escapeHtml(facName)}" data-prodi-idx="${pIdx}" title="Hapus ${escapeHtml(majorLabel)}">
                   <i data-lucide="x" class="w-3 h-3"></i>
                 </button>
               </span>
             `).join('')}
           </div>
 
-          <!-- Form Tambah Prodi -->
+          <!-- Form Tambah Level 2 -->
           <div class="flex items-center gap-2 pt-2 border-t border-slate-200/70">
-            <input type="text" class="input-new-prodi flex-1 h-8 px-2.5 rounded-lg border border-[#E6E9F2] bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary" placeholder="Tambah prodi ke ${escapeHtml(facName)}..." data-fac-name="${escapeHtml(facName)}">
+            <input type="text" class="input-new-prodi flex-1 h-8 px-2.5 rounded-lg border border-[#E6E9F2] bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary" placeholder="Tambah ${escapeHtml(majorLabel.toLowerCase())} ke ${escapeHtml(facName)}..." data-fac-name="${escapeHtml(facName)}">
             <button type="button" class="btn-add-prodi h-8 px-3 rounded-lg bg-white hover:bg-primary hover:text-white text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95 shrink-0 cursor-pointer" data-fac-name="${escapeHtml(facName)}">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>Tambah Prodi</span>
+              <span>Tambah ${escapeHtml(majorLabel)}</span>
             </button>
           </div>
         </div>
@@ -469,24 +566,63 @@ export function attachAdminOrganisasiListeners(org = null) {
 
   renderFacultyCards();
 
-  // Add Faculty handler
+  // Preset Jenjang Switcher
+  document.querySelectorAll('input[name="education-level"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      const level = radio.value === 'school' ? 'school' : 'university';
+      const preset = EDUCATION_PRESETS[level];
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v;
+      };
+      setVal('label-student-id', preset.student_id_label);
+      setVal('label-institution', preset.institution_label);
+      setVal('label-faculty', preset.faculty_label);
+      setVal('label-major', preset.major_label);
+      setVal('label-member-type', preset.member_type_label);
+      setVal('label-batch', preset.batch_label);
+      setVal('label-member', preset.member);
+      setVal('label-division', preset.division);
+      setVal('label-leadership', preset.leadership);
+      setVal('label-event', preset.event);
+
+      syncAcademicSectionUi();
+      renderFacultyCards();
+      showToast(`Preset istilah "${level === 'school' ? 'SMA / SMK / MA' : 'Perguruan Tinggi'}" diterapkan. Klik Simpan untuk menyimpan perubahan.`, 'info');
+    });
+  });
+
+  // Template SMA / SMK buttons
+  const applyTemplate = (tplKey, label) => {
+    if (Object.keys(stateFacultyMajors).length > 0 && !confirm(`Ganti daftar saat ini dengan template ${label}?`)) {
+      return;
+    }
+    stateFacultyMajors = JSON.parse(JSON.stringify(SCHOOL_ACADEMIC_TEMPLATES[tplKey]));
+    renderFacultyCards();
+    showToast(`Template ${label} diterapkan`, 'success');
+  };
+  document.getElementById('btn-apply-template-sma')?.addEventListener('click', () => applyTemplate('sma', 'SMA (MIPA / IPS / Bahasa)'));
+  document.getElementById('btn-apply-template-smk')?.addEventListener('click', () => applyTemplate('smk', 'SMK (RPL / TKJ / DKV / AKL)'));
+
+  // Add Level 1 handler
   const inputNewFaculty = document.getElementById('input-new-faculty');
   const btnAddFaculty = document.getElementById('btn-add-faculty');
 
   const handleAddFaculty = () => {
+    const { facultyLabel } = getLiveAcadLabels();
     const val = inputNewFaculty?.value.trim();
     if (!val) {
-      showToast('Masukkan nama fakultas', 'warning');
+      showToast(`Masukkan nama ${facultyLabel.toLowerCase()}`, 'warning');
       return;
     }
     if (stateFacultyMajors[val]) {
-      showToast('Fakultas tersebut sudah ada dalam daftar', 'warning');
+      showToast(`${facultyLabel} tersebut sudah ada dalam daftar`, 'warning');
       return;
     }
     stateFacultyMajors[val] = [];
     inputNewFaculty.value = '';
     renderFacultyCards();
-    showToast(`Fakultas "${val}" berhasil ditambahkan`, 'success');
+    showToast(`${facultyLabel} "${val}" berhasil ditambahkan`, 'success');
   };
 
   btnAddFaculty?.addEventListener('click', handleAddFaculty);
@@ -499,19 +635,20 @@ export function attachAdminOrganisasiListeners(org = null) {
 
   // Delegated events for faculty container (Delete Faculty, Add Prodi, Delete Prodi)
   container?.addEventListener('click', (e) => {
-    // 1. Delete Faculty
+    const { facultyLabel, majorLabel } = getLiveAcadLabels();
+    // 1. Delete Level 1
     const btnDelFac = e.target.closest('.btn-delete-faculty');
     if (btnDelFac) {
       const facName = btnDelFac.dataset.facName;
-      if (facName && confirm(`Hapus "${facName}" beserta seluruh prodinya?`)) {
+      if (facName && confirm(`Hapus "${facName}" beserta seluruh ${majorLabel.toLowerCase()}nya?`)) {
         delete stateFacultyMajors[facName];
         renderFacultyCards();
-        showToast(`Fakultas "${facName}" dihapus`, 'info');
+        showToast(`${facultyLabel} "${facName}" dihapus`, 'info');
       }
       return;
     }
 
-    // 2. Add Prodi button
+    // 2. Add Level 2 button
     const btnAddP = e.target.closest('.btn-add-prodi');
     if (btnAddP) {
       const facName = btnAddP.dataset.facName;
@@ -519,12 +656,12 @@ export function attachAdminOrganisasiListeners(org = null) {
       const inputP = card?.querySelector('.input-new-prodi');
       const val = inputP?.value.trim();
       if (!val) {
-        showToast('Masukkan nama program studi', 'warning');
+        showToast(`Masukkan nama ${majorLabel.toLowerCase()}`, 'warning');
         return;
       }
       if (!stateFacultyMajors[facName]) stateFacultyMajors[facName] = [];
       if (stateFacultyMajors[facName].includes(val)) {
-        showToast('Program studi sudah ada di fakultas ini', 'warning');
+        showToast(`${majorLabel} sudah ada di ${facultyLabel.toLowerCase()} ini`, 'warning');
         return;
       }
       stateFacultyMajors[facName].push(val);
@@ -741,17 +878,36 @@ export function attachAdminOrganisasiListeners(org = null) {
     const majors = [...new Set(Object.values(stateFacultyMajors).flat().map(s => s.trim()).filter(Boolean))];
     const faculty_majors = stateFacultyMajors;
 
+    const selectedLevel = document.querySelector('input[name="education-level"]:checked')?.value === 'school' ? 'school' : 'university';
+    const preset = EDUCATION_PRESETS[selectedLevel];
+    const studentIdLabel = document.getElementById('label-student-id')?.value.trim() || preset.student_id_label;
+    const memberTypeLabel = document.getElementById('label-member-type')?.value.trim() || preset.member_type_label;
+
     const labels = {
+      ...(org?.labels || {}),
+      education_level: selectedLevel,
       campus,
       tagline,
       faculties,
       majors,
       faculty_majors,
       socials: extraSocialsPayload,
-      member: document.getElementById('label-member')?.value.trim() || 'Anggota',
-      division: document.getElementById('label-division')?.value.trim() || 'Divisi',
-      leadership: document.getElementById('label-leadership')?.value.trim() || 'Pengurus',
-      event: document.getElementById('label-event')?.value.trim() || 'Kegiatan'
+      student_id_label: studentIdLabel,
+      student_id_full: selectedLevel === 'school'
+        ? `Nomor Induk ${memberTypeLabel} (${studentIdLabel})`
+        : `Nomor Induk ${memberTypeLabel} (${studentIdLabel})`,
+      institution_label: document.getElementById('label-institution')?.value.trim() || preset.institution_label,
+      faculty_label: document.getElementById('label-faculty')?.value.trim() || preset.faculty_label,
+      major_label: document.getElementById('label-major')?.value.trim() || preset.major_label,
+      member_type_label: memberTypeLabel,
+      batch_label: document.getElementById('label-batch')?.value.trim() || preset.batch_label,
+      card_photo_label: preset.card_photo_label,
+      org_type_label: preset.org_type_label,
+      secretariat_label: preset.secretariat_label,
+      member: document.getElementById('label-member')?.value.trim() || preset.member,
+      division: document.getElementById('label-division')?.value.trim() || preset.division,
+      leadership: document.getElementById('label-leadership')?.value.trim() || preset.leadership,
+      event: document.getElementById('label-event')?.value.trim() || preset.event
     };
 
     const features = {

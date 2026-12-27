@@ -8,6 +8,7 @@ import { renderAdminHeader, attachAdminDrawerListeners } from '../../components/
 import { refreshIcons } from '../../core/icons.js';
 import { renderCustomDropdown, initCustomDropdowns } from '../../core/dropdown.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
+import { renderCardGridSkeleton } from '../../components/skeleton.js';
 
 let _articles = [];
 let _editingId = null;
@@ -19,10 +20,7 @@ export function renderAdminArtikelView(org) {
 
         <!-- LIST ARTIKEL -->
         <div class="flex flex-col lg:grid lg:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-4" id="artikel-list-container">
-          <div class="lg:col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
-            <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
-            <p class="text-[12px] mt-2">Memuat artikel...</p>
-          </div>
+          <div class="lg:col-span-full">${renderCardGridSkeleton(3)}</div>
         </div>
 
       </div>

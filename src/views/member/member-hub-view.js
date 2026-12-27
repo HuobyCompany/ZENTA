@@ -191,7 +191,9 @@ export function attachMemberHubListeners() {
             await auth.logout();
             bottomSheet.close();
             showToast('Berhasil keluar dari akun.', 'info');
+            // Reload agar cache organisasi tidak lagi memuat kegiatan internal
             window.location.hash = '#/';
+            window.location.reload();
           };
         }
 

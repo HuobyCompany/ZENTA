@@ -7,6 +7,7 @@ import { auth } from '../../core/auth-store.js';
 import { escapeHtml } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
 import { renderCustomDropdown, initCustomDropdowns, updateCustomDropdownOptions } from '../../core/dropdown.js';
+import { getAcademicLabels, DEFAULT_UNIVERSITY_FACULTIES } from '../../core/education-presets.js';
 
 const DEFAULT_FACULTY_MAJORS = {
   "Fakultas Hukum": ["Ilmu Hukum"],
@@ -22,7 +23,11 @@ export function renderMemberDataDiriView(org) {
   const member = auth.getMember();
   if (!member) return '';
 
-  const facultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors || DEFAULT_FACULTY_MAJORS;
+  const acad = getAcademicLabels(org);
+  const rawFacultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors;
+  const facultyMajors = (rawFacultyMajors && typeof rawFacultyMajors === 'object' && Object.keys(rawFacultyMajors).length > 0)
+    ? rawFacultyMajors
+    : (acad.isSchool ? {} : DEFAULT_UNIVERSITY_FACULTIES);
 
   const rawFaculties = Array.isArray(org?.meta?.faculties) && org.meta.faculties.length
     ? org.meta.faculties
@@ -38,28 +43,28 @@ export function renderMemberDataDiriView(org) {
   const fields = [
     { key: 'name', label: 'Nama Lengkap', value: member.name, type: 'text', policy: 'approval' },
     { key: 'id', label: 'Nomor Anggota', value: member.id, type: 'text', policy: 'admin-only' },
-    { key: 'nim', label: 'NIM (Nomor Induk Mahasiswa)', value: member.nim, type: 'text', policy: 'approval' },
+    { key: 'nim', label: acad.student_id_full, value: member.nim, type: 'text', policy: 'approval' },
     {
       key: 'faculty',
-      label: 'Fakultas',
+      label: acad.faculty_label,
       value: member.faculty,
       type: facultyOptions.length ? 'dropdown' : 'text',
       options: facultyOptions,
-      placeholder: 'Pilih Fakultas...',
+      placeholder: `Pilih ${acad.faculty_label}...`,
       policy: 'approval'
     },
     {
       key: 'major',
-      label: 'Program Studi',
+      label: acad.major_label,
       value: member.major,
       type: majorOptions.length ? 'dropdown' : 'text',
       options: majorOptions,
-      placeholder: 'Pilih Program Studi...',
+      placeholder: `Pilih ${acad.major_label}...`,
       policy: 'approval'
     },
-    { key: 'year', label: 'Tahun Masuk (Angkatan)', value: member.year, type: 'number', policy: 'approval' },
+    { key: 'year', label: acad.batch_label, value: member.year, type: 'number', policy: 'approval' },
     { key: 'phone', label: 'Nomor WhatsApp / Kontak', value: member.phone, type: 'tel', policy: 'approval' },
-    { key: 'email', label: 'Email Mahasiswa', value: member.email, type: 'email', policy: 'approval' }
+    { key: 'email', label: `Email ${acad.member_type_label}`, value: member.email, type: 'email', policy: 'approval' }
   ];
 
   return `
@@ -148,7 +153,11 @@ export async function attachMemberDataDiriListeners(org = null) {
   const form = document.getElementById('form-edit-datadiri');
   const statusContainer = document.getElementById('datadiri-request-status-container');
 
-  const facultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors || DEFAULT_FACULTY_MAJORS;
+  const acad = getAcademicLabels(org);
+  const rawFacultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors;
+  const facultyMajors = (rawFacultyMajors && typeof rawFacultyMajors === 'object' && Object.keys(rawFacultyMajors).length > 0)
+    ? rawFacultyMajors
+    : (acad.isSchool ? {} : DEFAULT_UNIVERSITY_FACULTIES);
 
   // Interactivity: when faculty changes, update major dropdown options
   const facultyInput = document.getElementById('field-faculty');
@@ -182,10 +191,10 @@ export async function attachMemberDataDiriListeners(org = null) {
             Anda telah mengajukan perubahan data diri:
             <ul class="list-disc list-inside mt-1 font-medium">
               ${req.requested_name ? `<li>Nama Baru: <strong>${escapeHtml(req.requested_name)}</strong></li>` : ''}
-              ${req.requested_nim ? `<li>NIM Baru: <strong>${escapeHtml(req.requested_nim)}</strong></li>` : ''}
-              ${req.requested_faculty ? `<li>Fakultas Baru: <strong>${escapeHtml(req.requested_faculty)}</strong></li>` : ''}
-              ${req.requested_major ? `<li>Program Studi Baru: <strong>${escapeHtml(req.requested_major)}</strong></li>` : ''}
-              ${req.requested_year ? `<li>Angkatan Baru: <strong>${escapeHtml(String(req.requested_year))}</strong></li>` : ''}
+              ${req.requested_nim ? `<li>${escapeHtml(acad.student_id_label)} Baru: <strong>${escapeHtml(req.requested_nim)}</strong></li>` : ''}
+              ${req.requested_faculty ? `<li>${escapeHtml(acad.faculty_label)} Baru: <strong>${escapeHtml(req.requested_faculty)}</strong></li>` : ''}
+              ${req.requested_major ? `<li>${escapeHtml(acad.major_label)} Baru: <strong>${escapeHtml(req.requested_major)}</strong></li>` : ''}
+              ${req.requested_year ? `<li>${escapeHtml(acad.batch_label)} Baru: <strong>${escapeHtml(String(req.requested_year))}</strong></li>` : ''}
               ${req.requested_email ? `<li>Email Baru: <strong>${escapeHtml(req.requested_email)}</strong></li>` : ''}
               ${req.requested_phone ? `<li>No. HP Baru: <strong>${escapeHtml(req.requested_phone)}</strong></li>` : ''}
             </ul>

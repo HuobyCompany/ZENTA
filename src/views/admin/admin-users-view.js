@@ -6,6 +6,7 @@ import { adminAuth } from '../../core/admin-auth-store.js';
 import { escapeHtml } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
+import { renderListSkeleton } from '../../components/skeleton.js';
 
 function canManageAdmins(admin) {
   return Array.isArray(admin?.permissions) && admin.permissions.includes('admin_users');
@@ -29,10 +30,7 @@ export function renderAdminUsersView() {
 
       <!-- DAFTAR ADMIN -->
       <div id="admin-users-list" class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4 min-h-[160px]">
-        <div class="lg:col-span-2 p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
-          <i data-lucide="loader-2" class="animate-spin text-2xl text-primary"></i>
-          <span class="text-sm">Memuat daftar admin...</span>
-        </div>
+        <div class="lg:col-span-2">${renderListSkeleton(4)}</div>
       </div>
 
       <!-- STICKY FAB -->

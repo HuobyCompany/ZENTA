@@ -318,11 +318,16 @@ export function renderStructureView(org) {
 
   if (!periods.length) {
     return `
-      <div class="p-6 text-center">
-        <div class="bg-white rounded-[20px] p-8 border border-[#E6E9F2]">
-          <i data-lucide="network" class="text-4xl text-slate-200"></i>
-          <p class="font-bold text-slate-700 mt-3">Belum Ada Data Kepengurusan</p>
-          <p class="text-sm text-slate-500 mt-1">Informasi struktur organisasi akan segera tersedia.</p>
+      <div class="p-6">
+        <div class="empty-state ormawa-stagger-item bg-white rounded-[20px] p-8 border border-[#E6E9F2] text-center flex flex-col items-center gap-2 shadow-2xs">
+          <div class="size-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-1">
+            <i data-lucide="network" class="w-6 h-6"></i>
+          </div>
+          <p class="font-bold text-slate-800 text-sm">Belum Ada Data Kepengurusan</p>
+          <p class="text-xs text-slate-500 max-w-xs">Informasi struktur organisasi akan segera tersedia.</p>
+          <a href="#/" class="mt-2 h-9 px-4 rounded-xl bg-primary text-primary-contrast font-bold text-xs inline-flex items-center gap-1.5 active:scale-95 transition">
+            <span>Kembali ke Beranda</span>
+          </a>
         </div>
       </div>`;
   }

@@ -5,6 +5,7 @@
 import { showToast } from '../../components/toast.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { router } from '../../core/router.js';
+import { setButtonProcessState } from '../../core/button-effects.js';
 
 export function renderAdminSuratFormView(org) {
   return `
@@ -13,19 +14,19 @@ export function renderAdminSuratFormView(org) {
       <div class="max-w-2xl lg:max-w-3xl mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 pb-6 pt-5">
         <form id="form-admin-surat" class="flex flex-col gap-5">
 
-          <!-- CARD 1: JENIS SURAT -->
+          <!-- CARD 1: JENIS DOKUMEN -->
           <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">
-            <span class="text-xs font-black uppercase tracking-wider text-slate-700">Jenis Dokumen Surat *</span>
+            <span class="text-xs font-black uppercase tracking-wider text-slate-700">Jenis Dokumen Kesekretariatan *</span>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-primary transition has-[:checked]:border-primary has-[:checked]:bg-[var(--color-primary-10)]">
                 <input type="radio" name="letter-type" value="incoming" class="accent-primary" checked>
                 <div class="size-9 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
                   <i data-lucide="inbox" class="text-base"></i>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <span class="text-xs font-black text-slate-800 block">Surat Masuk</span>
-                  <span class="text-[10px] text-slate-400">Dari instansi luar</span>
+                  <span class="text-[10px] text-slate-400 block truncate">Dari instansi luar</span>
                 </div>
               </label>
 
@@ -34,11 +35,39 @@ export function renderAdminSuratFormView(org) {
                 <div class="size-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                   <i data-lucide="send" class="text-base"></i>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <span class="text-xs font-black text-slate-800 block">Surat Keluar</span>
-                  <span class="text-[10px] text-slate-400">Dikeluarkan organisasi</span>
+                  <span class="text-[10px] text-slate-400 block truncate">Dikeluarkan organisasi</span>
                 </div>
               </label>
+
+              <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-violet-500 transition has-[:checked]:border-violet-500 has-[:checked]:bg-violet-50">
+                <input type="radio" name="letter-type" value="other" class="accent-violet-600">
+                <div class="size-9 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="notebook-pen" class="text-base"></i>
+                </div>
+                <div class="min-w-0">
+                  <span class="text-xs font-black text-slate-800 block">Pemberkasan Lainnya</span>
+                  <span class="text-[10px] text-slate-400 block truncate">Notulensi, Proposal, LPJ</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- CARD 1B: KETERANGAN OPSIONAL -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">
+            <span class="text-xs font-black uppercase tracking-wider text-slate-700">Detail Dokumen (Opsional)</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="form-surat-subject" class="text-[11px] font-bold text-slate-600 block mb-1">Perihal / Nama Berkas</label>
+                <input type="text" id="form-surat-subject" placeholder="Contoh: Notulensi Rapat Pleno I"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label for="form-surat-notes" class="text-[11px] font-bold text-slate-600 block mb-1">Catatan Singkat</label>
+                <input type="text" id="form-surat-notes" placeholder="Contoh: Rapat Evaluasi Bidang PSDM"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary">
+              </div>
             </div>
           </div>
 
@@ -202,11 +231,10 @@ export function attachAdminSuratFormListeners() {
     }
 
     const type = document.querySelector('input[name="letter-type"]:checked')?.value || 'incoming';
+    const subjectVal = document.getElementById('form-surat-subject')?.value?.trim() || '';
+    const notesVal = document.getElementById('form-surat-notes')?.value?.trim() || '';
     const saveBtn = document.getElementById('btn-save-surat-bottom');
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.classList.add('opacity-70');
-    }
+    setButtonProcessState(saveBtn, 'loading', 'Mengunggah...');
 
     let successCount = 0;
     let lastError = '';
@@ -216,6 +244,12 @@ export function attachAdminSuratFormListeners() {
         formData.append('file', file);
         formData.append('type', type);
         formData.append('original_filename', file.name);
+        if (subjectVal && selectedFiles.length === 1) {
+          formData.append('subject', subjectVal);
+        } else if (subjectVal) {
+          formData.append('subject', `${subjectVal} - ${file.name}`);
+        }
+        if (notesVal) formData.append('notes', notesVal);
 
         try {
           const res = await adminAuth.fetchApi('api/index.php?action=admin-letters', {
@@ -233,19 +267,19 @@ export function attachAdminSuratFormListeners() {
       }
 
       if (successCount === selectedFiles.length) {
-        showToast(`${successCount} surat berhasil diarsipkan!`, 'success');
-        router.navigate('/admin/surat');
+        setButtonProcessState(saveBtn, 'success', 'Tersimpan!');
+        showToast(`${successCount} dokumen berhasil diarsipkan!`, 'success');
+        setTimeout(() => router.navigate('/admin/surat'), 380);
       } else if (successCount > 0) {
-        showToast(`${successCount}/${selectedFiles.length} surat berhasil diarsipkan. ${lastError}`, 'error');
+        setButtonProcessState(saveBtn, 'idle');
+        showToast(`${successCount}/${selectedFiles.length} dokumen berhasil diarsipkan. ${lastError}`, 'error');
         router.navigate('/admin/surat');
       } else {
-        showToast(lastError || 'Gagal menyimpan surat', 'error');
+        setButtonProcessState(saveBtn, 'error');
+        showToast(lastError || 'Gagal menyimpan dokumen', 'error');
       }
-    } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.classList.remove('opacity-70');
-      }
+    } catch {
+      setButtonProcessState(saveBtn, 'error');
     }
   });
 }

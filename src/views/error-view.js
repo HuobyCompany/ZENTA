@@ -14,7 +14,7 @@ export function renderErrorView({ title = 'Terjadi Kendala', message = 'Profil d
         <p style="font-size: 0.95rem; color: var(--color-text-muted); line-height: 1.5; margin: 0; max-width: 320px;">
           ${escapeHtml(message)}
         </p>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.location.reload();" style="margin-top: 8px;">
+        <button type="button" id="btn-error-reload" class="btn btn-primary btn-sm" style="margin-top: 8px;">
           Muat Ulang Halaman
         </button>
       </div>

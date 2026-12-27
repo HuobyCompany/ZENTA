@@ -4,7 +4,9 @@
  */
 import { escapeHtml, getInitials } from '../core/utils.js';
 import { adminAuth } from '../core/admin-auth-store.js';
+import { store } from '../core/data-store.js';
 import { refreshIcons } from '../core/icons.js';
+import { attachHoldMenu } from './hold-menu.js';
 
 /**
  * Registri Terpusat Halaman Admin
@@ -88,6 +90,12 @@ export function getAdminPages(org = null) {
       title: `${eventLabel} & Absensi`,
       shortTitle: `${eventLabel} & Absensi`,
       icon: 'calendar',
+      feature: 'kegiatan'
+    },
+    'admin-kegiatan-pendaftaran': {
+      title: 'Pendaftaran & Pembayaran Event',
+      shortTitle: 'Pendaftaran & Bayar',
+      icon: 'ticket',
       feature: 'kegiatan'
     },
     'admin-kegiatan-form': {
@@ -236,6 +244,144 @@ export function getAdminPageTitle(view, org = null) {
   return pages[view]?.title || (typeof view === 'string' && view.startsWith('admin-') ? 'Panel Admin' : view);
 }
 
+/**
+ * Daftar halaman admin (RBAC-filtered, datar) untuk hold-down dropdown menu.
+ * Mencerminkan struktur drawer navigasi.
+ */
+export function getAdminMenuItems(org = null) {
+  const admin = adminAuth.getAdmin();
+  const pages = getAdminPages(org || store.currentOrg);
+  const canAccess = (feature) => {
+    if (!admin) return false;
+    return Array.isArray(admin.permissions) && admin.permissions.includes(feature);
+  };
+  const item = (href, icon, label) => ({ href, icon, label });
+
+  const items = [item('#/admin', pages['admin-dashboard'].icon, pages['admin-dashboard'].shortTitle)];
+
+  if (canAccess('surat')) items.push(item('#/admin/surat', pages['admin-surat'].icon, pages['admin-surat'].shortTitle));
+
+  if (canAccess('kas') || canAccess('iuran')) {
+    items.push(
+      item('#/admin/kas', pages['admin-kas'].icon, 'Buku Kas & Kwitansi'),
+      item('#/admin/kas-tagihan', pages['admin-kas-tagihan'].icon, pages['admin-kas-tagihan'].shortTitle),
+      item('#/admin/kas-pengaturan', pages['admin-kas-pengaturan'].icon, pages['admin-kas-pengaturan'].shortTitle)
+    );
+  }
+
+  if (canAccess('kegiatan') || canAccess('kepanitiaan')) {
+    items.push(
+      item('#/admin/kegiatan', pages['admin-kegiatan'].icon, pages['admin-kegiatan'].shortTitle),
+      item('#/admin/pendaftaran', pages['admin-kegiatan-pendaftaran'].icon, pages['admin-kegiatan-pendaftaran'].shortTitle),
+      item('#/admin/kepanitiaan', pages['admin-kepanitiaan'].icon, pages['admin-kepanitiaan'].shortTitle)
+    );
+  }
+
+  if (canAccess('struktur')) items.push(item('#/admin/struktur', pages['admin-struktur'].icon, pages['admin-struktur'].shortTitle));
+  if (canAccess('anggota')) {
+    items.push(
+      item('#/admin/anggota', pages['admin-anggota'].icon, pages['admin-anggota'].shortTitle),
+      item('#/admin/form-pendaftaran', pages['admin-form-builder'].icon, pages['admin-form-builder'].shortTitle)
+    );
+  }
+
+  if (canAccess('produk') || canAccess('pesanan')) {
+    items.push(
+      item('#/admin/produk', pages['admin-produk'].icon, pages['admin-produk'].shortTitle),
+      item('#/admin/pesanan', pages['admin-pesanan'].icon, pages['admin-pesanan'].shortTitle)
+    );
+  }
+
+  if (canAccess('pengumuman')) items.push(item('#/admin/pengumuman', pages['admin-pengumuman'].icon, pages['admin-pengumuman'].shortTitle));
+  if (canAccess('artikel')) items.push(item('#/admin/artikel', pages['admin-artikel'].icon, pages['admin-artikel'].shortTitle));
+  if (canAccess('galeri')) items.push(item('#/admin/galeri', pages['admin-galeri'].icon, pages['admin-galeri'].shortTitle));
+
+  if (canAccess('admin_users')) {
+    items.push(
+      item('#/admin/organisasi', pages['admin-organisasi'].icon, pages['admin-organisasi'].shortTitle),
+      item('#/admin/tema', pages['admin-tema'].icon, pages['admin-tema'].shortTitle),
+      item('#/admin/users', pages['admin-users'].icon, pages['admin-users'].shortTitle)
+    );
+  }
+
+  items.push(
+    item('#/admin/panduan', pages['admin-panduan'].icon, pages['admin-panduan'].shortTitle),
+    item('#/', 'globe', 'Kembali ke Web Publik')
+  );
+
+  return items;
+}
+
+/**
+ * Shortcut aksi cepat per section bottom nav admin (hold-to-shortcut).
+ * Key = data-url item .bn-item; value difilter per permission admin.
+ * CATATAN: href di bawah HARUS sinkron dengan route di src/core/router.js —
+ * tidak ada build-time check; update bersamaan bila route diubah.
+ */
+export function getAdminShortcutItems(url) {
+  const admin = adminAuth.getAdmin();
+  const can = (f) => admin && Array.isArray(admin.permissions) && admin.permissions.includes(f);
+  const it = (href, icon, label) => ({ href, icon, label });
+  const all = {
+    '#/admin': [
+      it('#/admin/pesanan', 'shopping-cart', 'Verifikasi Pesanan'),
+      it('#/admin/kas-tagihan', 'receipt', 'Penagihan & Iuran'),
+      it('#/admin/kegiatan/pendaftaran', 'ticket', 'Pendaftaran Event'),
+      it('#/admin/notifikasi', 'bell', 'Notifikasi'),
+      it('#/', 'globe', 'Web Publik')
+    ],
+    '#/admin/anggota': [
+      it('#/admin/anggota/tambah', 'user-plus', 'Tambah Anggota'),
+      it('#/admin/verifikasi-profil', 'shield-check', 'Verifikasi Profil'),
+      it('#/admin/form-pendaftaran', 'form-input', 'Form Pendaftaran'),
+      it('#/admin/struktur', 'network', 'Struktur Pengurus'),
+      it('#/admin/anggota', 'users', 'Daftar Anggota')
+    ],
+    '#/admin/kas': [
+      it('#/admin/kas/catat/masuk', 'trending-up', 'Catat Pemasukan'),
+      it('#/admin/kas/catat/keluar', 'trending-down', 'Catat Pengeluaran'),
+      it('#/admin/kas-tagihan', 'receipt', 'Tagihan & Iuran'),
+      it('#/admin/kas/tagihan/buat', 'file-plus', 'Tagihan Baru'),
+      it('#/admin/kas-tagihan-otomatis', 'clock', 'Tagihan Otomatis'),
+      it('#/admin/kas-riwayat', 'history', 'Riwayat & Kwitansi'),
+      it('#/admin/kas-pengaturan', 'settings', 'Setting Pembayaran')
+    ],
+    '#/admin/kegiatan': [
+      it('#/admin/kegiatan/tambah', 'calendar-plus', 'Tambah Kegiatan'),
+      it('#/admin/kegiatan/pendaftaran', 'ticket', 'Pendaftaran & Bayar'),
+      it('#/admin/kegiatan/presensi', 'qr-code', 'Presensi Live'),
+      it('#/admin/kepanitiaan', 'users-round', 'Kepanitiaan Proker')
+    ],
+    '#/admin/surat': [
+      it('#/admin/surat/upload', 'upload', 'Upload Surat Masuk/Keluar'),
+      it('#/admin/surat', 'file-text', 'Arsip Surat'),
+      it('#/admin/pengumuman', 'megaphone', 'Buat Pengumuman')
+    ]
+  };
+  const permMap = {
+    '#/admin/pesanan': 'produk',
+    '#/admin/kas-tagihan': 'kas', '#/admin/kas': 'kas', '#/admin/kas-tagihan-otomatis': 'kas', '#/admin/kas-riwayat': 'kas', '#/admin/kas-pengaturan': 'kas',
+    '#/admin/kegiatan/pendaftaran': 'kegiatan', '#/admin/kegiatan/tambah': 'kegiatan', '#/admin/kegiatan/presensi': 'kegiatan', '#/admin/kepanitiaan': 'kepanitiaan',
+    '#/admin/anggota/tambah': 'anggota', '#/admin/anggota': 'anggota', '#/admin/verifikasi-profil': 'verifikasi_profil', '#/admin/form-pendaftaran': 'anggota', '#/admin/struktur': 'struktur',
+    '#/admin/surat/upload': 'surat', '#/admin/surat': 'surat', '#/admin/pengumuman': 'pengumuman'
+  };
+  return (all[url] || []).filter(s => !permMap[s.href] || can(permMap[s.href]));
+}
+
+/**
+ * Pasang hold-to-shortcut pada tiap item bottom nav admin.
+ * holdMs 300ms agar shortcut terbuka sebelum scrub horizontal (320ms).
+ */
+export function attachAdminBottomNavShortcuts() {
+  document.querySelectorAll('#bottom-nav-container .bn-item').forEach((el) => {
+    const url = el.dataset?.url;
+    if (!url || el.dataset.holdBound === '1') return;
+    // getItems menerima {activeUrl}: saat scrub footer berpindah slot, popover
+    // otomatis menampilkan shortcut slot yang sedang aktif (kosong -> tertutup)
+    attachHoldMenu(el, (ctx) => getAdminShortcutItems(ctx?.activeUrl || url), { holdMs: 300, placement: 'anchored' });
+  });
+}
+
 export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
   const admin = adminAuth.getAdmin();
   const initials = getInitials(admin?.name || 'Admin');
@@ -254,6 +400,7 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
     'admin-anggota-form': '#/admin/anggota',
     'admin-pengumuman-form': '#/admin/pengumuman',
     'admin-kegiatan-form': '#/admin/kegiatan',
+    'admin-kegiatan-pendaftaran': '#/admin',
     'admin-presensi': '#/admin/kegiatan',
     'admin-kepanitiaan': '#/admin/kegiatan',
     'admin-kas-form': '#/admin/kas',
@@ -277,15 +424,15 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
             style="background-color: var(--color-header-bg, #FFFFFF); border-color: var(--color-header-border, #E2E8F0); padding-top: env(safe-area-inset-top, 0px);">
       <div class="flex items-center gap-2.5 min-w-0">
         ${backUrl ? `
-          <a href="${backUrl}"
-            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0"
+          <a href="${backUrl}" data-no-fx="1"
+            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex items-center justify-center transition shrink-0 cursor-pointer"
             style="color: var(--color-header-text, #0F172A);"
             aria-label="Kembali">
             <i data-lucide="chevron-left" class="w-5 h-5"></i>
           </a>
         ` : `
-          <button type="button" id="btn-admin-drawer-toggle"
-            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex lg:hidden items-center justify-center transition shrink-0"
+          <button type="button" id="btn-admin-drawer-toggle" data-no-fx="1"
+            class="size-9 rounded-full hover:bg-black/5 active:scale-95 flex lg:hidden items-center justify-center transition shrink-0 cursor-pointer"
             style="color: var(--color-header-text, #0F172A);"
             aria-label="Menu Admin">
             <i data-lucide="menu" class="w-5 h-5"></i>
@@ -298,8 +445,8 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <a href="#/admin/notifikasi" id="btn-admin-bell"
-           class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 active:scale-95 transition relative"
+        <a href="#/admin/notifikasi" id="btn-admin-bell" data-no-fx="1"
+           class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 active:scale-95 transition relative cursor-pointer"
            style="color: var(--color-header-text, #0F172A);"
            aria-label="Notifikasi pengurus" title="Notifikasi Pengurus">
           <i data-lucide="bell" class="w-5 h-5"></i>
@@ -377,6 +524,7 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
           <div class="flex flex-col gap-1">
             <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Manajemen Event</span>
             ${renderDrawerItem('#/admin/kegiatan', pages['admin-kegiatan'].icon, pages['admin-kegiatan'].shortTitle)}
+            ${renderDrawerItem('#/admin/pendaftaran', pages['admin-kegiatan-pendaftaran'].icon, pages['admin-kegiatan-pendaftaran'].shortTitle)}
             ${renderDrawerItem('#/admin/kepanitiaan', pages['admin-kepanitiaan'].icon, pages['admin-kepanitiaan'].shortTitle)}
           </div>
         ` : ''}
@@ -438,7 +586,12 @@ export function renderAdminHeader(titleOrView = 'Panel Admin', org = null) {
 
 function renderDrawerItem(href, icon, label) {
   const currentHash = window.location.hash || '#/admin';
-  const isActive = currentHash === href || (href !== '#/admin' && href !== '#/' && currentHash.startsWith(href + '/'));
+  const isRegRoute = currentHash === '#/admin/pendaftaran' || currentHash.startsWith('#/admin/pendaftaran/') || currentHash.startsWith('#/admin/kegiatan/pendaftaran');
+  const isActive = href === '#/admin/pendaftaran'
+    ? isRegRoute
+    : (href === '#/admin/kegiatan' && isRegRoute)
+      ? false
+      : (currentHash === href || (href !== '#/admin' && href !== '#/' && currentHash.startsWith(href + '/')));
 
   return `
     <a href="${href}" data-admin-drawer-link
@@ -479,14 +632,18 @@ export function renderAdminBottomNav(currentView = '', org = null) {
       <nav class="pointer-events-auto w-full rounded-full backdrop-blur-xl border px-2 py-1.5 flex items-center justify-around gap-1 shadow-[0_10px_28px_rgba(15,23,42,0.12)] relative z-50 transition-colors"
            style="background-color: color-mix(in srgb, var(--color-footer-bg, #FFFFFF) 92%, transparent); border-color: var(--color-footer-border, rgba(226, 232, 240, 0.85));"
            aria-label="Navigasi Admin">
+        <div class="bn-scrub-pill" aria-hidden="true"></div>
         ${items.map((it) => {
           const active = it.match.includes(currentView);
           if (active) {
             return `
               <a href="${it.href}" aria-current="page"
-                 class="flex-1 h-11 rounded-full flex items-center justify-center relative transition-all"
+                 class="bn-item flex-1 h-11 rounded-full flex items-center justify-center relative transition-all"
                  style="background-color: var(--color-footer-active-bg); color: var(--color-footer-active);"
+                 data-url="${it.href}" data-label="${escapeHtml(it.label)}"
+                 draggable="false"
                  aria-label="${it.label}" title="${it.label}">
+                <span class="bn-label" aria-hidden="true">${escapeHtml(it.label)}</span>
                 <i data-lucide="${it.icon}" class="w-[22px] h-[22px]" data-stroke-width="2.4"></i>
               </a>
             `;
@@ -494,9 +651,12 @@ export function renderAdminBottomNav(currentView = '', org = null) {
 
           return `
             <a href="${it.href}"
-               class="group flex-1 h-11 rounded-full flex items-center justify-center relative transition-all hover:bg-black/5 active:scale-95"
+               class="bn-item group flex-1 h-11 rounded-full flex items-center justify-center relative transition-all hover:bg-black/5 active:scale-95"
                style="color: var(--color-footer-text-muted, #64748B);"
+               data-url="${it.href}" data-label="${escapeHtml(it.label)}"
+               draggable="false"
                aria-label="${it.label}" title="${it.label}">
+              <span class="bn-label" aria-hidden="true">${escapeHtml(it.label)}</span>
               <i data-lucide="${it.icon}" class="w-[22px] h-[22px]" data-stroke-width="1.9"></i>
             </a>
           `;
@@ -512,6 +672,10 @@ export const attachAdminDrawerListeners = () => {
 };
 
 export function attachAdminShellListeners() {
+  const headerEl = document.querySelector('#top-bar-container header');
+  if (headerEl?.dataset.bound === '1') return;
+  if (headerEl) headerEl.dataset.bound = '1';
+
   const overlay = document.getElementById('admin-drawer-overlay');
   const drawer = document.getElementById('admin-drawer');
   const toggleBtn = document.getElementById('btn-admin-drawer-toggle');
@@ -575,6 +739,7 @@ export function attachAdminShellListeners() {
   };
 
   toggleBtn?.addEventListener('click', openDrawer);
+  if (toggleBtn) attachHoldMenu(toggleBtn, () => getAdminMenuItems(store.currentOrg));
   closeBtn?.addEventListener('click', closeDrawer);
   overlay?.addEventListener('click', closeDrawer);
   drawer?.querySelectorAll('[data-admin-drawer-link]').forEach((el) => {
@@ -686,6 +851,7 @@ export function renderAdminDesktopSidebar(org = null) {
           <div class="flex flex-col gap-1">
             <span class="px-3 text-[10px] font-extrabold uppercase tracking-wider mb-0.5" style="color: var(--color-footer-text-muted, #64748B);">Manajemen Event</span>
             ${renderDrawerItem('#/admin/kegiatan', pages['admin-kegiatan'].icon, pages['admin-kegiatan'].shortTitle)}
+            ${renderDrawerItem('#/admin/pendaftaran', pages['admin-kegiatan-pendaftaran'].icon, pages['admin-kegiatan-pendaftaran'].shortTitle)}
             ${renderDrawerItem('#/admin/kepanitiaan', pages['admin-kepanitiaan'].icon, pages['admin-kepanitiaan'].shortTitle)}
           </div>
         ` : ''}

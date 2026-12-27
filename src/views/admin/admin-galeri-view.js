@@ -7,6 +7,7 @@ import { adminAuth } from '../../core/admin-auth-store.js';
 import { renderAdminHeader, attachAdminDrawerListeners } from '../../components/admin-shell.js';
 import { refreshIcons } from '../../core/icons.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
+import { renderCardGridSkeleton } from '../../components/skeleton.js';
 
 let _albums = [];
 let _activeAlbum = null;
@@ -19,10 +20,7 @@ export function renderAdminGaleriView(org) {
 
         <!-- GRID ALBUM -->
         <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4" id="galeri-album-container">
-          <div class="col-span-2 lg:col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
-            <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
-            <p class="text-[12px] mt-2">Memuat album...</p>
-          </div>
+          <div class="col-span-2 lg:col-span-full">${renderCardGridSkeleton(4, { colsClass: 'grid grid-cols-2 lg:grid-cols-4 gap-3' })}</div>
         </div>
 
       </div>

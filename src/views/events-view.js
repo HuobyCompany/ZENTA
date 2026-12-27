@@ -7,13 +7,16 @@
  * 2. Event Detail View:
  *    - Halaman detail lengkap (Poster, Waktu & Jam, Lokasi, Deskripsi, Rundown, Benefit, Panitia, Tombol Daftar)
  */
-import { escapeHtml, formatDateIndo, formatDateRange, shareContent, resolvePhotoUrl } from '../core/utils.js';
+import { escapeHtml, formatDateIndo, formatDateRange, shareContent, resolvePhotoUrl, secureFileUrl } from '../core/utils.js';
 import { renderEventCard } from '../components/event-card.js';
+import { renderEmptyState } from '../components/empty-state.js';
+import { navigateWithSharedElement, applyStagger, animateLayoutChange } from '../core/motion.js';
 import { bottomSheet } from '../components/bottom-sheet.js';
 import { showToast } from '../components/toast.js';
 import { renderCustomDropdown, initCustomDropdowns } from '../core/dropdown.js';
 import { auth as authStore } from '../core/auth-store.js';
 import { refreshIcons } from '../core/icons.js';
+import { renderQrisSvg, openMidtransSnapFallback } from '../core/midtrans-snap.js';
 
 const QRCODE_GEN_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
 
@@ -401,13 +404,15 @@ function renderEventsList(events, filter = 'all') {
   }
 
   if (!filtered.length) {
-    return `
-      <div class="bg-white rounded-[20px] p-8 border border-[#E6E9F2] text-center flex flex-col items-center gap-2">
-        <i data-lucide="calendar-x" class="text-3xl text-slate-300"></i>
-        <p class="text-[14px] font-bold text-slate-700">Tidak Ada Kegiatan</p>
-        <p class="text-[12px] text-slate-500">Belum ada agenda pada kategori status ini.</p>
-      </div>
-    `;
+    return renderEmptyState({
+      icon: 'calendar-x',
+      title: 'Tidak Ada Kegiatan',
+      description: 'Belum ada agenda pada kategori status ini. Coba lihat semua agenda atau kembali ke beranda.',
+      actionText: filter !== 'all' ? 'Lihat Semua Agenda' : 'Kembali ke Beranda',
+      actionId: filter !== 'all' ? 'btn-reset-event-filter' : '',
+      actionUrl: filter !== 'all' ? '' : '#/',
+      actionIcon: filter !== 'all' ? 'rotate-ccw' : 'home'
+    });
   }
 
   return filtered.map(ev => renderEventCard({ event: ev, mode: 'list' })).join('');
@@ -434,6 +439,7 @@ export function renderEventDetailView(org, eventId) {
     `;
   }
 
+  const isInternal = event.category_type === 'internal';
   const dateFormatted = formatDateRange(event.startDate, event.endDate);
 
   return `
@@ -441,7 +447,7 @@ export function renderEventDetailView(org, eventId) {
       <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:px-7 lg:pt-6 lg:items-start">
 
         <!-- Poster Visual Acara (4:5) -->
-        <div class="w-full aspect-[4/5] bg-slate-900 relative overflow-hidden flex items-center justify-center lg:col-span-5 lg:rounded-[24px] lg:shadow-sm lg:sticky lg:top-20">
+        <div data-shared-id="event-cover-${escapeHtml(event.id)}" class="w-full aspect-[4/5] bg-slate-900 relative overflow-hidden flex items-center justify-center lg:col-span-5 lg:rounded-[24px] lg:shadow-sm lg:sticky lg:top-20">
           ${event.poster ? `
             <img src="${escapeHtml(event.poster)}" alt="${escapeHtml(event.title)}" class="w-full h-full object-cover">
           ` : `
@@ -456,7 +462,7 @@ export function renderEventDetailView(org, eventId) {
         <div class="px-5 pt-5 flex flex-col gap-4 lg:col-span-7 lg:bg-white lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:p-6 lg:shadow-xs">
 
         <!-- Judul Acara -->
-        <h1 class="text-[22px] sm:text-[24px] font-extrabold text-slate-900 leading-[1.3] tracking-tight">
+        <h1 data-shared-id="event-title-${escapeHtml(event.id)}" class="text-[22px] sm:text-[24px] font-extrabold text-slate-900 leading-[1.3] tracking-tight">
           ${escapeHtml(event.title)}
         </h1>
 
@@ -567,6 +573,12 @@ export function renderEventDetailView(org, eventId) {
           aria-label="Bagikan Kegiatan" title="Bagikan">
           <i data-lucide="share-2" class="w-4 h-4"></i>
         </button>
+        ${isInternal ? `
+          <div class="flex-1 h-11 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[13px] flex items-center justify-center gap-1.5">
+            <i data-lucide="calendar-event" class="w-4 h-4"></i>
+            <span>Kegiatan Internal</span>
+          </div>
+        ` : `
         <button type="button" id="btn-lookup-ticket-detail" data-event-id="${escapeHtml(String(event.id))}"
           class="h-11 px-3.5 rounded-xl border border-[var(--color-primary,#1e293b)] bg-[var(--color-primary-10,#f1f5f9)] hover:opacity-90 active:scale-95 text-primary font-bold text-[12px] flex items-center justify-center gap-1.5 shrink-0 transition shadow-2xs"
           title="Buka kembali tiket yang sudah terdaftar">
@@ -578,6 +590,7 @@ export function renderEventDetailView(org, eventId) {
           <i data-lucide="user-check" class="w-4 h-4"></i>
           <span>${(event.status === 'completed' || event.status === 'selesai') ? 'Lihat Dokumentasi' : 'Daftar Kegiatan Ini'}</span>
         </button>
+        `}
       </div>
 
         </div>
@@ -599,6 +612,23 @@ export function renderEventRegistrationView(org, eventId) {
         <div class="bg-white rounded-[20px] p-8 border border-[#E6E9F2] shadow-xs flex flex-col items-center gap-3">
           <h2 class="text-[18px] font-bold text-slate-900">Kegiatan Tidak Ditemukan</h2>
           <p class="text-[13px] text-slate-500">Agenda kegiatan yang Anda cari mungkin telah selesai atau dihapus.</p>
+          <a href="#/kegiatan" class="mt-2 px-5 py-2.5 rounded-xl bg-primary text-primary-contrast text-[13px] font-bold shadow-xs">
+            Kembali ke Jadwal Kegiatan
+          </a>
+        </div>
+      </div>
+    `;
+  }
+
+  if (event.category_type === 'internal') {
+    return `
+      <div class="p-6 text-center max-w-sm mx-auto">
+        <div class="bg-white rounded-[20px] p-8 border border-rose-200 shadow-xs flex flex-col items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
+            <i data-lucide="lock"></i>
+          </div>
+          <h2 class="text-[18px] font-bold text-slate-900">Kegiatan Internal</h2>
+          <p class="text-[13px] text-slate-500">Kegiatan ini tidak membuka pendaftaran publik.</p>
           <a href="#/kegiatan" class="mt-2 px-5 py-2.5 rounded-xl bg-primary text-primary-contrast text-[13px] font-bold shadow-xs">
             Kembali ke Jadwal Kegiatan
           </a>
@@ -656,9 +686,9 @@ export function renderEventRegistrationView(org, eventId) {
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-[13px] font-bold text-slate-700" for="reg-nim">NIM / Identitas (Opsional untuk Umum)</label>
+              <label class="text-[13px] font-bold text-slate-700" for="reg-nim">${escapeHtml(org?.labels?.student_id_label || 'NIM / NIS')} / Identitas (Opsional untuk Umum)</label>
               <div class="relative">
-                <input type="text" id="reg-nim" value="${escapeHtml(member?.nim || '')}" placeholder="Contoh: 2401010045" class="w-full px-4 py-3 rounded-xl border border-[#E6E9F2] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-[15px] text-slate-800 placeholder-slate-400 pl-11">
+                <input type="text" id="reg-nim" value="${escapeHtml(member?.nim || '')}" placeholder="Contoh: ${org?.labels?.education_level === 'school' ? '242510045' : '2401010045'}" class="w-full px-4 py-3 rounded-xl border border-[#E6E9F2] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-[15px] text-slate-800 placeholder-slate-400 pl-11">
                 <i data-lucide="credit-card" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4"></i>
               </div>
             </div>
@@ -680,8 +710,8 @@ export function renderEventRegistrationView(org, eventId) {
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-[13px] font-bold text-slate-700" for="reg-study">Program Studi / Instansi</label>
-              <input type="text" id="reg-study" value="${escapeHtml(member?.faculty_name || member?.faculty || '')}" placeholder="Contoh: Teknik Informatika / Umum" class="w-full px-4 py-3 rounded-xl border border-[#E6E9F2] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-[15px] text-slate-800 placeholder-slate-400">
+              <label class="text-[13px] font-bold text-slate-700" for="reg-study">${escapeHtml(org?.labels?.major_label || 'Program Studi')} / Instansi</label>
+              <input type="text" id="reg-study" value="${escapeHtml(member?.major || member?.faculty_name || member?.faculty || '')}" placeholder="Contoh: ${org?.labels?.education_level === 'school' ? 'XI RPL 1 / Umum' : 'Teknik Informatika / Umum'}" class="w-full px-4 py-3 rounded-xl border border-[#E6E9F2] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-[15px] text-slate-800 placeholder-slate-400">
             </div>
 
             <div class="flex flex-col gap-1.5">
@@ -790,11 +820,12 @@ export function attachEventTicketListeners(org, regCode) {
   const container = document.getElementById('event-ticket-container');
   if (!container) return;
 
-  const loadTicket = async (phoneVerify = '') => {
-    const savedPhone = phoneVerify || sessionStorage.getItem(`ev_phone_${regCode}`) || '';
+  const loadTicket = async (verifyValue = '', verifyType = 'phone') => {
+    const savedValue = verifyValue || sessionStorage.getItem(`ev_verify_${regCode}`) || '';
+    const savedType = verifyType || sessionStorage.getItem(`ev_verify_type_${regCode}`) || 'phone';
     try {
       const isMemberLoggedIn = authStore.isAuthenticated();
-      const url = `api/index.php?action=event-ticket-detail&code=${encodeURIComponent(regCode)}${savedPhone ? `&phone=${encodeURIComponent(savedPhone)}` : ''}`;
+      const url = `api/index.php?action=event-ticket-detail&code=${encodeURIComponent(regCode)}${savedValue ? `&${savedType}=${encodeURIComponent(savedValue)}` : ''}`;
       const res = await fetch(url, { credentials: 'same-origin' });
       const data = await res.json();
 
@@ -802,18 +833,47 @@ export function attachEventTicketListeners(org, regCode) {
         container.innerHTML = `
           <div class="bg-white rounded-[24px] p-6 border border-[#E6E9F2] shadow-sm flex flex-col gap-3">
             <h3 class="text-base font-black text-slate-900">Verifikasi Kepemilikan Tiket</h3>
-            <p class="text-xs text-slate-500">Masukkan 4 digit terakhir nomor WhatsApp yang Anda gunakan saat mendaftar untuk melihat E-Ticket <strong>${escapeHtml(regCode)}</strong>.</p>
-            <form id="form-verify-ticket-phone" class="flex gap-2">
-              <input type="tel" id="input-verify-phone" required placeholder="Contoh: 5275" class="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-sm">
-              <button type="submit" class="h-10 px-4 rounded-xl bg-primary text-white text-xs font-bold">Buka Tiket</button>
+            <p class="text-xs text-slate-500">Masukkan <strong>email</strong> atau <strong>nomor WhatsApp</strong> yang Anda gunakan saat mendaftar untuk melihat E-Ticket <strong>${escapeHtml(regCode)}</strong>.</p>
+            <form id="form-verify-ticket" class="flex flex-col gap-3">
+              <div class="flex gap-2">
+                <button type="button" id="btn-verify-phone" class="flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold">WhatsApp</button>
+                <button type="button" id="btn-verify-email" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Email</button>
+              </div>
+              <input type="tel" id="input-verify-value" required placeholder="Masukkan nomor WhatsApp..." class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm">
+              <button type="submit" class="w-full h-10 rounded-xl bg-primary text-white text-xs font-bold">Buka Tiket</button>
             </form>
           </div>
         `;
-        document.getElementById('form-verify-ticket-phone')?.addEventListener('submit', (e) => {
+        const form = document.getElementById('form-verify-ticket');
+        const btnPhone = document.getElementById('btn-verify-phone');
+        const btnEmail = document.getElementById('btn-verify-email');
+        const input = document.getElementById('input-verify-value');
+
+        const setMode = (mode) => {
+          sessionStorage.setItem(`ev_verify_type_${regCode}`, mode);
+          if (mode === 'phone') {
+            btnPhone.className = 'flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold';
+            btnEmail.className = 'flex-1 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold';
+            input.placeholder = 'Masukkan nomor WhatsApp...';
+            input.type = 'tel';
+          } else {
+            btnEmail.className = 'flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold';
+            btnPhone.className = 'flex-1 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold';
+            input.placeholder = 'Masukkan email...';
+            input.type = 'email';
+          }
+        };
+
+        setMode(savedType);
+        btnPhone?.addEventListener('click', () => setMode('phone'));
+        btnEmail?.addEventListener('click', () => setMode('email'));
+
+        form?.addEventListener('submit', (e) => {
           e.preventDefault();
-          const ph = document.getElementById('input-verify-phone')?.value.trim() || '';
-          sessionStorage.setItem(`ev_phone_${regCode}`, ph);
-          loadTicket(ph);
+          const val = input?.value.trim() || '';
+          const type = sessionStorage.getItem(`ev_verify_type_${regCode}`) || 'phone';
+          sessionStorage.setItem(`ev_verify_${regCode}`, val);
+          loadTicket(val, type);
         });
         return;
       }
@@ -822,7 +882,7 @@ export function attachEventTicketListeners(org, regCode) {
         throw new Error(data?.message || 'Tiket tidak ditemukan');
       }
 
-      renderTicketContent(data, savedPhone);
+      renderTicketContent(data, savedValue);
     } catch (err) {
       container.innerHTML = `
         <div class="bg-white rounded-[24px] p-6 border border-rose-200 text-center flex flex-col items-center gap-3">
@@ -866,7 +926,7 @@ export function attachEventTicketListeners(org, regCode) {
           <p class="text-xs text-slate-500 mt-1">
             ${escapeHtml(formatDateRange(t.event_date, t.end_date || t.event_date))}
             ${t.start_time ? ' • ' + escapeHtml(String(t.start_time).slice(0, 5)) : ''}
-            • ${escapeHtml(t.event_location || 'Kampus')}
+            • ${escapeHtml(t.event_location || org?.meta?.campus || org?.labels?.institution_label || 'Sekretariat')}
           </p>
         </div>
 
@@ -913,17 +973,25 @@ export function attachEventTicketListeners(org, regCode) {
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
               isGateway ? 'bg-blue-50 text-blue-700' : (isWaBiz ? 'bg-purple-50 text-purple-700' : 'bg-emerald-50 text-emerald-700')
             }">
-              ${isGateway ? 'Payment Gateway' : (isWaBiz ? 'WA Business API' : 'WhatsApp Biasa')}
+              ${isGateway ? 'QRIS Instan' : (isWaBiz ? 'WA Business API' : 'WhatsApp Biasa')}
             </span>
           </div>
 
           ${isGateway ? `
-            <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
-              Pembayaran diproses otomatis via <strong>Payment Gateway</strong> (QRIS, Virtual Account, atau E-Wallet). E-Ticket QR Anda langsung aktif seketika setelah pembayaran lunas.
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+              Pembayaran diproses otomatis via <strong>QRIS</strong> (semua E-Wallet &amp; M-Banking). E-Ticket QR Anda langsung aktif seketika setelah pembayaran lunas.
+            </div>
+            <div id="event-qris-box" class="hidden flex-col items-center gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/60 text-center">
+              <div id="event-qris-img-wrap" class="p-2.5 bg-white rounded-2xl border border-slate-200 shadow-xs w-52 h-52 flex items-center justify-center"></div>
+              <p class="text-[11px] text-slate-600 font-medium">Scan QRIS di atas lalu tekan <strong>Cek Status Bayar</strong> atau tunggu verifikasi otomatis.</p>
+              <button type="button" id="btn-check-event-qris" class="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Cek Status Pembayaran QRIS</span>
+              </button>
             </div>
             <button type="button" id="btn-pay-event-gateway" class="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition">
-              <i data-lucide="shield-check" class="w-4 h-4"></i>
-              <span>Bayar Sekarang via Payment Gateway</span>
+              <i data-lucide="qr-code" class="w-4 h-4"></i>
+              <span>Tampilkan QRIS Pembayaran</span>
             </button>
           ` : `
             ${data.bank_info ? `
@@ -943,10 +1011,11 @@ export function attachEventTicketListeners(org, regCode) {
             ${t.proof_path ? `
               <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-semibold flex items-center justify-between gap-2">
                 <span>Bukti bayar sudah diunggah. Menunggu verifikasi panitia.</span>
-                <a href="${escapeHtml(resolvePhotoUrl(t.proof_path))}" target="_blank" class="underline font-bold">Lihat</a>
+                <a href="${escapeHtml(secureFileUrl(t.proof_path))}" target="_blank" class="underline font-bold">Lihat</a>
               </div>
             ` : ''}
 
+            ${isWaBiz ? `
             <form id="form-upload-event-proof" class="flex flex-col gap-2.5 pt-2 border-t border-slate-100">
               <label class="text-xs font-bold text-slate-700">Unggah Bukti Transfer / QRIS *</label>
               <input type="file" id="event-proof-file" accept="image/jpeg,image/png,image/webp,application/pdf" required
@@ -956,11 +1025,16 @@ export function attachEventTicketListeners(org, regCode) {
                 <span>Kirim Bukti Pembayaran</span>
               </button>
             </form>
+            ` : `
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 leading-relaxed">
+              Setelah transfer, tekan tombol WhatsApp di bawah lalu <strong>lampirkan foto bukti transfer langsung di chat</strong>. Tidak perlu mengunggah apa pun di aplikasi.
+            </div>
+            `}
 
             <a href="${escapeHtml(data.whatsapp_url)}" target="_blank" rel="noopener"
               class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition">
               <i class="bi bi-whatsapp text-sm"></i>
-              <span>Konfirmasi via WhatsApp Pengurus</span>
+              <span>${isWaBiz ? 'Konfirmasi via WhatsApp Pengurus' : 'Kirim Bukti Bayar via WhatsApp'}</span>
             </a>
 
             ${isWaBiz ? `
@@ -1010,6 +1084,7 @@ export function attachEventTicketListeners(org, regCode) {
       try {
         const fd = new FormData();
         fd.append('registration_code', regCode);
+        fd.append('phone', savedPhone || '');
         fd.append('proof', fileEl.files[0]);
         const res = await fetch('api/index.php?action=event-upload-proof', { method: 'POST', body: fd });
         const upData = await res.json();
@@ -1022,54 +1097,92 @@ export function attachEventTicketListeners(org, regCode) {
       }
     });
 
-    // Gateway payment
+    // Gateway payment (QRIS Kustom Ormawa 2.0)
+    let _eventMidtransOrderId = regCode;
+    const checkEventQrisStatus = async (manual = false) => {
+      try {
+        const chkRes = await fetch('api/index.php?action=payment-gateway-check-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'event', registration_code: regCode, midtrans_order_id: _eventMidtransOrderId })
+        });
+        const chk = await chkRes.json();
+        if (chk?.settled) {
+          showToast(chk.message || 'Pembayaran QRIS berhasil & QR Tiket aktif!', 'success');
+          loadTicket(savedPhone);
+          return true;
+        } else if (manual) {
+          showToast(chk?.message || 'Pembayaran QRIS belum terdeteksi lunas', 'info');
+        }
+      } catch (_) {
+        if (manual) showToast('Gagal memeriksa status pembayaran', 'error');
+      }
+      return false;
+    };
+
+    document.getElementById('btn-check-event-qris')?.addEventListener('click', () => checkEventQrisStatus(true));
+
     document.getElementById('btn-pay-event-gateway')?.addEventListener('click', async () => {
       const btn = document.getElementById('btn-pay-event-gateway');
-      if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan Gateway...'; }
+      const box = document.getElementById('event-qris-box');
+      const wrap = document.getElementById('event-qris-img-wrap');
+      if (btn) { btn.disabled = true; btn.textContent = 'Membuat QRIS...'; }
       try {
         const token = authStore.getToken();
         const headers = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        const res = await fetch('api/index.php?action=payment-gateway-token', {
+        const res = await fetch('api/index.php?action=payment-gateway-qris', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ type: 'event', registration_code: regCode, phone: savedPhone })
+          body: JSON.stringify({
+            type: 'event',
+            registration_code: regCode,
+            phone: (sessionStorage.getItem(`ev_verify_type_${regCode}`) || 'phone') === 'phone' ? savedPhone : ''
+          })
         });
         const gw = await res.json();
-        if (!res.ok || !gw?.success) throw new Error(gw?.message || 'Gagal terhubung ke Payment Gateway');
-
-        if (gw.is_mock) {
-          // Simulasi sandbox jika server_key belum diisi (hanya di dev/admin)
-          const mockRes = await fetch('api/index.php?action=payment-gateway-mock-pay', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'event', registration_code: regCode, amount: t.amount })
-          });
-          const mockData = await mockRes.json();
-          if (mockRes.ok && mockData?.success) {
-            showToast(mockData.message || 'Pembayaran Gateway berhasil!', 'success');
-            loadTicket(savedPhone);
+        if (!res.ok || !gw?.success) {
+          if (gw?.fallback_snap) {
+            const gwLabel = gw?.provider === 'doku' ? 'DOKU Checkout' : 'Midtrans Snap';
+            if (btn) btn.textContent = `Membuka ${gwLabel}...`;
+            await openMidtransSnapFallback({
+              type: 'event',
+              orderCode: regCode,
+              phone: (sessionStorage.getItem(`ev_verify_type_${regCode}`) || 'phone') === 'phone' ? savedPhone : '',
+              headers,
+              onSettled: () => checkEventQrisStatus(true),
+              onPending: () => checkEventQrisStatus(false),
+              onError: (e) => showToast(e?.message || `Pembayaran ${gwLabel} gagal`, 'error')
+            });
+            if (btn) { btn.disabled = false; btn.textContent = `Bayar via ${gwLabel}`; }
             return;
           }
-          throw new Error(mockData?.message || 'Simulasi Gateway memerlukan login Admin atau mode development');
+          throw new Error(gw?.message || 'Gagal membuat QRIS pembayaran');
         }
 
-        if (gw.redirect_url || gw.invoice_url) {
-          window.open(gw.redirect_url || gw.invoice_url, '_blank');
-          showToast('Silakan selesaikan pembayaran di jendela Payment Gateway, lalu muat ulang halaman ini.', 'info');
-        } else if (gw.snap_token && window.snap) {
-          window.snap.pay(gw.snap_token, {
-            onSuccess: () => { showToast('Pembayaran berhasil!', 'success'); loadTicket(savedPhone); },
-            onPending: () => { showToast('Menunggu penyelesaian pembayaran...', 'info'); },
-            onError: () => { showToast('Pembayaran gagal', 'error'); }
-          });
+        if (gw.already_paid) {
+          showToast('Pembayaran sudah lunas!', 'success');
+          loadTicket(savedPhone);
+          return;
+        }
+
+        if (box && wrap && (gw.qr_string || gw.qr_url)) {
+          _eventMidtransOrderId = gw.midtrans_order_id || regCode;
+          box.classList.remove('hidden');
+          box.classList.add('flex');
+          await renderQrisSvg(wrap, gw.qr_string, gw.qr_url);
+          if (btn) btn.classList.add('hidden');
+          const poll = setInterval(async () => {
+            if (!document.getElementById('event-qris-box')) { clearInterval(poll); return; }
+            const done = await checkEventQrisStatus(false);
+            if (done) clearInterval(poll);
+          }, 4000);
         } else {
-          showToast('Token Gateway siap. Selesaikan pembayaran untuk mengaktifkan tiket.', 'info');
+          throw new Error('URL gambar QRIS tidak tersedia dari Midtrans');
         }
       } catch (err) {
-        showToast(err.message || 'Gagal memproses gateway', 'error');
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Bayar Sekarang via Payment Gateway'; }
+        showToast(err.message || 'Gagal memproses QRIS', 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Tampilkan QRIS Pembayaran'; }
       }
     });
   };
@@ -1144,7 +1257,37 @@ export function attachEventsListeners(org) {
       const container = document.getElementById('events-list-container');
       if (container) {
         container.innerHTML = renderEventsList(events, filter);
+        applyStagger(container, '[data-event-card]', { delayStep: 40 });
+        bindEventCardSharedClicks(container);
+        document.getElementById('btn-reset-event-filter')?.addEventListener('click', () => {
+          document.querySelector('.event-filter-tab[data-filter="all"]')?.click();
+        });
       }
+    });
+  });
+
+  const eventsContainer = document.getElementById('events-list-container');
+  if (eventsContainer) {
+    applyStagger(eventsContainer, '[data-event-card]', { delayStep: 40 });
+    bindEventCardSharedClicks(eventsContainer);
+  }
+  bindEventCardSharedClicks(document);
+}
+
+function bindEventCardSharedClicks(root = document) {
+  root.querySelectorAll('[data-event-card]').forEach(card => {
+    if (card.dataset.sharedBound) return;
+    card.dataset.sharedBound = '1';
+    card.addEventListener('click', (e) => {
+      e.preventDefault();
+      const id = card.dataset.id;
+      if (!id) return;
+      const coverEl = card.querySelector(`[data-shared-cover="event-cover-${id}"]`);
+      const titleEl = card.querySelector(`[data-shared-title="event-title-${id}"]`);
+      navigateWithSharedElement(`#/kegiatan/${id}`, [
+        { el: coverEl, name: `event-cover-${id}` },
+        { el: titleEl, name: `event-title-${id}` }
+      ]);
     });
   });
 }

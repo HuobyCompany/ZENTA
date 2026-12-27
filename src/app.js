@@ -5,13 +5,15 @@ import { router } from './core/router.js';
 import { store } from './core/data-store.js';
 import { applyOrgTheme } from './core/theme-engine.js';
 import { initGlobalButtonEffects } from './core/button-effects.js';
+import { animatePageEnter, initScrollReveal, bindSharedTargets, notifyRouteRenderedForTransition } from './core/motion.js';
 import { stopAllMediaStreams } from './core/face-engine.js';
-import { attachPhoneInputSanitizer, attachRibuanInputs } from './core/utils.js';
+import { attachPhoneInputSanitizer, attachRibuanInputs, waPhoneNumber } from './core/utils.js';
 
 // Components
 import { renderTopBar } from './components/top-bar.js';
-import { renderBottomNav, openMoreSheet } from './components/bottom-nav.js';
-import { openPublicSidebar, renderPublicDesktopSidebar } from './components/public-sidebar.js';
+import { renderBottomNav, openMoreSheet, attachBottomNavScrub } from './components/bottom-nav.js';
+import { openPublicSidebar, renderPublicDesktopSidebar, getPublicMenuItems } from './components/public-sidebar.js';
+import { attachHoldMenu } from './components/hold-menu.js';
 import { bottomSheet } from './components/bottom-sheet.js';
 
 // Views
@@ -58,7 +60,7 @@ import { refreshIcons, initIconObserver } from './core/icons.js';
 
 // Admin Imports
 import { adminAuth } from './core/admin-auth-store.js';
-import { renderAdminHeader, renderAdminBottomNav, attachAdminShellListeners, renderAdminDesktopSidebar, attachAdminDesktopSidebarListeners } from './components/admin-shell.js';
+import { renderAdminHeader, renderAdminBottomNav, attachAdminShellListeners, renderAdminDesktopSidebar, attachAdminDesktopSidebarListeners, attachAdminBottomNavShortcuts } from './components/admin-shell.js';
 import { openAnnouncementsSheet } from './components/announcements-sheet.js';
 import { renderAdminDashboardView, attachAdminDashboardListeners } from './views/admin/admin-dashboard-view.js';
 import { renderAdminSuratView, attachAdminSuratListeners } from './views/admin/admin-surat-view.js';
@@ -70,6 +72,7 @@ import { renderAdminPesananView, attachAdminPesananListeners } from './views/adm
 import { renderAdminAnggotaView, attachAdminAnggotaListeners } from './views/admin/admin-anggota-view.js';
 import { renderAdminAnggotaFormView, attachAdminAnggotaFormListeners } from './views/admin/admin-anggota-form-view.js';
 import { renderAdminKegiatanView, attachAdminKegiatanListeners } from './views/admin/admin-kegiatan-view.js';
+import { renderAdminEventRegistrationsView, attachAdminEventRegistrationsListeners } from './views/admin/admin-event-registrations-view.js';
 import { renderAdminKegiatanFormView, attachAdminKegiatanFormListeners } from './views/admin/admin-kegiatan-form-view.js';
 import { renderAdminPresensiView, attachAdminPresensiListeners } from './views/admin/admin-presensi-view.js';
 import { renderAdminKepanitiaanView, attachAdminKepanitiaanListeners } from './views/admin/admin-kepanitiaan-view.js';
@@ -152,6 +155,12 @@ class App {
     bottomSheet.close();
     stopAllMediaStreams();
 
+    // Lightbox foto menempel di <body> di luar container view — pastikan
+    // tidak tertinggal saat pindah route (overlay opaque z-70 akan
+    // menelan semua klik header/footer/tombol di halaman berikutnya).
+    document.getElementById('fullscreen-lightbox')?.remove();
+    document.getElementById('album-photo-lightbox')?.remove();
+
     const org = this.activeOrg;
 
     // ===== GUARD AKSES (dijalankan sebelum merender apa pun) =====
@@ -196,6 +205,7 @@ class App {
         'admin-tagihan-otomatis': 'kas',
         'admin-kas-pengaturan': 'kas',
         'admin-kegiatan': 'kegiatan',
+        'admin-kegiatan-pendaftaran': 'kegiatan',
         'admin-kegiatan-form': 'kegiatan',
         'admin-presensi': 'kegiatan',
         'admin-kepanitiaan': 'kegiatan',
@@ -298,20 +308,22 @@ class App {
       const sidebarToggleBtn = document.getElementById('btn-public-sidebar-toggle');
       if (sidebarToggleBtn) {
         sidebarToggleBtn.addEventListener('click', () => openPublicSidebar(org));
+        attachHoldMenu(sidebarToggleBtn, () => getPublicMenuItems(org));
       }
 
-      // Lonceng: anggota -> Notifikasi anggota; admin -> Notifikasi admin; pengunjung -> halaman login
+      // Lonceng: anggota -> Notifikasi anggota; admin -> Notifikasi admin; pengunjung -> arahkan ke login
       const bellBtn = document.getElementById('btn-topbar-bell');
       if (bellBtn) {
-        bellBtn.onclick = () => {
+        bellBtn.addEventListener('click', (e) => {
+          e.preventDefault();
           if (auth.isAuthenticated()) {
             router.navigate('/notifikasi');
           } else if (adminAuth.isAdmin()) {
             router.navigate('/admin/notifikasi');
           } else {
-            router.navigate('/masuk');
+            router.navigate('/login');
           }
-        };
+        });
 
         // Cek notifikasi belum dibaca dari database (hanya jika anggota sudah login)
         if (auth.isAuthenticated()) {
@@ -339,12 +351,25 @@ class App {
     // gunakan halaman induk. Halaman hasil transaksi selalu kembali ke induk agar tidak mengulang pembayaran.
     const backBtn = document.getElementById('btn-topbar-back');
     if (backBtn) {
+      let lastBackAt = 0;
       backBtn.addEventListener('click', () => {
+        // Abaikan ketukan beruntun selama transisi agar tidak melompati halaman
+        const now = Date.now();
+        if (now - lastBackAt < 350) return;
+        lastBackAt = now;
+
         const forceParent = route.view === 'market-result';
         if (!forceParent && router.canGoBack()) {
           window.history.back();
-        } else {
-          router.navigate(this.getParentPath(route));
+          return;
+        }
+        // Tidak ada riwayat dalam aplikasi: arahkan ke halaman induk.
+        // Lewati bila hash sudah sama — mengeset hash identik tidak
+        // memicu hashchange sehingga tombol akan tampak "mati".
+        const target = this.getParentPath(route);
+        const targetHash = target.startsWith('#') ? target : `#${target}`;
+        if (targetHash !== (window.location.hash || '#/')) {
+          router.navigate(targetHash);
         }
       });
     }
@@ -479,6 +504,9 @@ class App {
     } else if (route.view === 'admin-kegiatan') {
       this.contentContainer.innerHTML = renderAdminKegiatanView(org);
       attachAdminKegiatanListeners(org);
+    } else if (route.view === 'admin-kegiatan-pendaftaran') {
+      this.contentContainer.innerHTML = renderAdminEventRegistrationsView(org, { eventId: route.param });
+      attachAdminEventRegistrationsListeners();
     } else if (route.view === 'admin-kegiatan-form') {
       this.contentContainer.innerHTML = renderAdminKegiatanFormView(org, { id: route.param });
       attachAdminKegiatanFormListeners();
@@ -567,6 +595,8 @@ class App {
         this.bottomNavContainer.classList.remove('hidden');
         this.bottomNavContainer.innerHTML = renderAdminBottomNav(route.view, org);
         this.contentContainer.classList.remove('no-nav');
+        attachBottomNavScrub();
+        attachAdminBottomNavShortcuts();
         document.getElementById('btn-admin-bottom-menu')?.addEventListener('click', () => {
           document.getElementById('btn-admin-drawer-toggle')?.click();
         });
@@ -584,6 +614,7 @@ class App {
         this.bottomNavContainer.classList.remove('hidden');
         this.bottomNavContainer.innerHTML = bottomNavHtml;
         this.contentContainer.classList.remove('no-nav');
+        attachBottomNavScrub();
       }
     }
 
@@ -608,6 +639,12 @@ class App {
     refreshIcons();
     attachPhoneInputSanitizer(this.contentContainer);
     attachRibuanInputs(this.contentContainer);
+
+    // Unified Motion: Page Enter, Scroll Reveal & Shared Element Target Binding
+    bindSharedTargets(this.contentContainer);
+    notifyRouteRenderedForTransition();
+    animatePageEnter(this.contentContainer);
+    initScrollReveal(this.contentContainer);
   }
 
   getParentPath(route) {
@@ -638,7 +675,7 @@ class App {
    */
   renderJoinFallback(org) {
     const c = org.contact || {};
-    const wa = c.whatsapp ? String(c.whatsapp).replace(/[^0-9]/g, '') : '';
+    const wa = waPhoneNumber(c.whatsapp);
     const btn = 'flex items-center justify-center gap-2 w-full min-h-[48px] rounded-2xl font-bold text-[15px] transition active:scale-[.98]';
     this.contentContainer.innerHTML = `
       <div class="px-5 pt-6">
@@ -701,6 +738,7 @@ class App {
       title: 'Gagal Memuat Profil',
       message: err.message || 'File profil data/org.json tidak dapat dimuat atau format tidak sesuai.'
     });
+    this.contentContainer.querySelector('#btn-error-reload')?.addEventListener('click', () => window.location.reload());
   }
 }
 

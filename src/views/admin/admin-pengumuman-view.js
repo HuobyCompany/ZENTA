@@ -5,6 +5,7 @@ import { escapeHtml } from '../../core/utils.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { showToast } from '../../components/toast.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
+import { renderListSkeleton } from '../../components/skeleton.js';
 
 let _annList = [];
 
@@ -14,10 +15,7 @@ export function renderAdminPengumumanView() {
       
       <!-- List Pengumuman -->
       <div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4" id="admin-ann-container">
-        <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
-          <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
-          <p class="text-[12px] mt-2">Memuat pengumuman...</p>
-        </div>
+        <div class="lg:col-span-2">${renderListSkeleton(4)}</div>
       </div>
 
       <!-- STICKY FAB -->

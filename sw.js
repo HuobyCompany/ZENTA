@@ -8,7 +8,7 @@
  *   pembaruan kode langsung terlihat saat online dan tetap bisa dibuka saat offline.
  * - Permintaan lintas-asal (CDN: Tailwind, ikon, font) dibiarkan ke cache bawaan peramban.
  */
-const CACHE_NAME = 'ormawa-v4';
+const CACHE_NAME = 'ormawa-v5';
 
 // Hanya berkas yang benar-benar ada. Gagal memuat satu berkas tidak membatalkan pemasangan.
 const PRECACHE = [

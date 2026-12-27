@@ -6,6 +6,7 @@
  *   - #/galeri/{id} -> Isi Folder (Kumpulan Foto)
  */
 import { escapeHtml } from '../core/utils.js';
+import { renderEmptyState } from '../components/empty-state.js';
 
 let _activeLightboxIndex = 0;
 let _currentAlbumPhotos = [];
@@ -24,14 +25,15 @@ export function renderGalleryView(org) {
 
   if (!albums.length) {
     return `
-      <div class="p-6 text-center">
-        <div class="bg-white rounded-[20px] p-8 border border-[#E6E9F2]">
-          <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 text-3xl">
-            <i data-lucide="folder-open"></i>
-          </div>
-          <p class="font-bold text-slate-700">Belum Ada Folder Dokumentasi</p>
-          <p class="text-xs text-slate-500 mt-1">Dokumentasi foto kegiatan akan ditampilkan di sini.</p>
-        </div>
+      <div class="p-6">
+        ${renderEmptyState({
+          icon: 'folder-open',
+          title: 'Belum Ada Folder Dokumentasi',
+          description: 'Dokumentasi foto kegiatan organisasi akan ditampilkan di sini.',
+          actionText: 'Jelajahi Kegiatan',
+          actionUrl: '#/kegiatan',
+          actionIcon: 'calendar'
+        })}
       </div>
     `;
   }

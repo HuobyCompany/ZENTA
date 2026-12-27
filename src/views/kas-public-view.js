@@ -3,6 +3,7 @@
  * Rute: #/kas (alias: #/transparansi-kas)
  */
 import { escapeHtml } from '../core/utils.js';
+import { animateRollingNumber } from '../core/motion.js';
 
 export function renderPublicKasView(org) {
   const meta = org?.meta || {};
@@ -23,7 +24,7 @@ export function renderPublicKasView(org) {
 
           <div>
             <div class="text-xs font-medium text-white/80">Saldo Kas Aktif Organisasi</div>
-            <div class="text-3xl sm:text-4xl font-black tracking-tight mt-1">
+            <div id="public-kas-balance" data-target="${balance}" class="text-3xl sm:text-4xl font-black tracking-tight mt-1">
               Rp\u00a0${balance.toLocaleString('id-ID')}
             </div>
             <p class="text-xs text-white/90 mt-2 leading-relaxed">
@@ -91,5 +92,8 @@ export function renderPublicKasView(org) {
 }
 
 export function attachPublicKasListeners() {
-  // No complex events required, standard back navigation supported
+  const balEl = document.getElementById('public-kas-balance');
+  if (balEl) {
+    animateRollingNumber(balEl, Number(balEl.dataset.target || 0), { format: 'currency', startValue: 0 });
+  }
 }

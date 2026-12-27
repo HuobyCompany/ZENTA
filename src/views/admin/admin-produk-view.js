@@ -69,7 +69,7 @@ function renderProductCards() {
       <div class="bg-white rounded-[18px] p-3.5 border border-[#E6E9F2] shadow-2xs flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div class="size-14 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden shrink-0 border border-slate-100">
-            ${(p.image_path || p.image) ? `<img src="${escapeHtml(resolvePhotoUrl(p.image_path || p.image))}" class="w-full h-full object-cover">` : `<i data-lucide="shopping-bag" class="w-6 h-6 text-slate-400"></i>`}
+            ${(p.image_path || p.image) ? `<img src="${escapeHtml(resolvePhotoUrl(p.image_path || p.image))}" class="w-full h-full object-cover">` : `<i data-lucide="shopping-cart" class="w-6 h-6 text-slate-400"></i>`}
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 mb-0.5">

@@ -8,6 +8,7 @@
  * - Tombol Masuk ungu/gradient & checkbox Ingat saya
  */
 import { escapeHtml, getInitials } from '../core/utils.js';
+import { getAcademicLabels } from '../core/education-presets.js';
 
 // ─────────────────────────────────────────────
 // REMEMBER ME UTILITIES (30 DAYS EXPIRY)
@@ -56,7 +57,8 @@ function clearRememberMe(type) {
 }
 
 export function renderLoginView(org, defaultTab = 'member') {
-  const shortName = org.meta?.shortName || org.meta?.name || 'Ormawa';
+  const acad = getAcademicLabels(org);
+  const shortName = org.meta?.shortName || org.meta?.name || 'Organisasi';
   const tagline = org.meta?.tagline || 'Sinergi Aksi, Wujudkan Inspirasi Nyata 🤝';
   const initials = getInitials(shortName);
   const coverImage = org.meta?.heroImage || org.meta?.bannerImage || org.meta?.banner || org.meta?.cover || '';
@@ -88,7 +90,7 @@ export function renderLoginView(org, defaultTab = 'member') {
         `}
 
         <!-- Tombol Kembali Minimalis -->
-        <a href="#/" class="absolute top-4 left-4 z-20 w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/30 active:scale-95 transition" aria-label="Kembali ke Beranda">
+        <a href="#/" id="btn-login-back" data-no-fx="1" class="absolute top-4 left-4 z-30 w-10 h-10 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/30 transition cursor-pointer" aria-label="Kembali ke Beranda">
           <i data-lucide="chevron-left" class="w-5 h-5"></i>
         </a>
 
@@ -126,12 +128,12 @@ export function renderLoginView(org, defaultTab = 'member') {
           <!-- FORM MASUK ANGGOTA -->
           <form id="form-member-login" class="flex flex-col gap-3.5 pt-1 ${isAdminTab ? 'hidden' : ''}">
 
-            <!-- NOMOR ANGGOTA / NIM / NO. TELEPON -->
+            <!-- NOMOR ANGGOTA / NIM / NIS / NO. TELEPON -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-[13px] font-bold text-slate-800" for="member-no">No. Anggota / NIM / No. Telepon</label>
+              <label class="text-[13px] font-bold text-slate-800" for="member-no">No. Anggota / ${escapeHtml(acad.student_id_label)} / No. Telepon</label>
               <div class="h-12 px-3.5 rounded-2xl border border-slate-200/90 bg-white flex items-center gap-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition">
                 <i data-lucide="badge" class="text-slate-400 text-base shrink-0"></i>
-                <input type="text" id="member-no" required placeholder="Contoh: 24260003, NIM, atau 0812..." autocomplete="username" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"
+                <input type="text" id="member-no" required placeholder="Contoh: 24260003, ${escapeHtml(acad.student_id_label)}, atau 0812..." autocomplete="username" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"
                   value="${escapeHtml(rememberedMember || '')}"
                   class="w-full text-[14px] text-slate-800 placeholder-slate-400 font-medium focus:outline-none bg-transparent">
               </div>
@@ -297,7 +299,10 @@ export function attachLoginListeners(defaultTab = 'member') {
 
         showToast(`Selamat datang, ${member.name.split(' ')[0]}!`, 'success');
         const redirectUrl = auth.getAndClearRedirectUrl();
-        router.replace(redirectUrl.replace(/^#/, ''));
+        // Reload penuh agar data organisasi di-fetch ulang — kegiatan internal hanya
+        // dikirim API untuk member yang sudah login (session cookie).
+        window.location.hash = redirectUrl.startsWith('#') ? redirectUrl : '#' + redirectUrl;
+        window.location.reload();
       } catch (err) {
         showToast(err.message || 'Nomor anggota atau PIN salah', 'error');
       }

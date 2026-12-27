@@ -9,6 +9,7 @@ import { auth } from '../../core/auth-store.js';
 import { escapeHtml, getInitials, copyText, resolvePhotoUrl } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
 import { refreshIcons } from '../../core/icons.js';
+import { getAcademicLabels } from '../../core/education-presets.js';
 
 let _activeOrientation = 'horizontal'; // 'horizontal' | 'vertical'
 let _isFlipped = false;
@@ -28,15 +29,31 @@ function getCampusFontClass(text, isHorizontal = true) {
   }
 }
 
+function getOrgTitleFontClass(text, isHorizontal = true) {
+  const len = (text || '').length;
+  if (isHorizontal) {
+    if (len > 48) return 'text-[8.5px] leading-tight';
+    if (len > 34) return 'text-[9.5px] leading-tight';
+    if (len > 22) return 'text-[10.5px] leading-tight';
+    return 'text-[11px] sm:text-[12px] leading-tight';
+  } else {
+    if (len > 48) return 'text-[9px] leading-tight';
+    if (len > 34) return 'text-[10px] leading-tight';
+    if (len > 22) return 'text-[11px] leading-tight';
+    return 'text-[12px] leading-tight';
+  }
+}
+
 export function renderMemberCardView(org) {
   const member = auth.getMember();
   if (!member) return '';
 
-  const shortName = org.meta?.shortName || 'Ormawa';
-  const orgName = org.meta?.name || 'Organisasi Mahasiswa';
+  const acad = getAcademicLabels(org);
+  const shortName = org.meta?.shortName || 'Organisasi';
+  const orgName = org.meta?.name || acad.org_type_label;
   const initials = getInitials(member.name || 'A');
   const period = member.period || '2025/2026';
-  const campus = org.meta?.campus || 'Universitas';
+  const campus = org.meta?.campus || acad.institution_label;
 
   // SVG QR Code generator inline
   const qrData = encodeURIComponent(`ORMAWA2.0:${member.id}:${member.nim || ''}`);
@@ -112,6 +129,8 @@ export function renderMemberCardView(org) {
 
 function renderCardBody({ org, member, shortName, orgName, initials, period, campus, qrApiUrl, orientation }) {
   const campusFontClass = getCampusFontClass(campus, orientation === 'horizontal');
+  const orgTitleText = `${shortName} • ${orgName}`;
+  const orgTitleFontClass = getOrgTitleFontClass(orgTitleText, orientation === 'horizontal');
 
   if (orientation === 'horizontal') {
     // HORIZONTAL (85.6 mm x 53.98 mm -> Ratio ~1.586)
@@ -120,6 +139,7 @@ function renderCardBody({ org, member, shortName, orgName, initials, period, cam
         <div id="card-flip-inner"
           role="button"
           tabindex="0"
+          data-no-fx="1"
           aria-label="Ketuk untuk membalik kartu anggota"
           class="w-full relative cursor-pointer select-none"
           style="transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); -webkit-transition: -webkit-transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); touch-action: manipulation; -webkit-tap-highlight-color: transparent; transform: ${_isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)'}; -webkit-transform: ${_isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)'};"
@@ -193,7 +213,7 @@ function renderCardBody({ org, member, shortName, orgName, initials, period, cam
                     ${org.meta?.logo ? `<img src="${escapeHtml(org.meta.logo)}" class="w-full h-full object-cover" alt="Logo">` : initials}
                   </div>
                   <div class="min-w-0 flex-1">
-                    <div class="text-[11px] sm:text-[12px] font-black uppercase tracking-wider text-white leading-tight truncate">${escapeHtml(shortName)} &bull; ${escapeHtml(orgName)}</div>
+                    <div class="${orgTitleFontClass} font-black uppercase tracking-wider text-white break-words">${escapeHtml(shortName)} &bull; ${escapeHtml(orgName)}</div>
                     <div class="${campusFontClass} text-white/70 uppercase tracking-wider truncate mt-0.5">${escapeHtml(campus)}</div>
                   </div>
                 </div>
@@ -249,6 +269,7 @@ function renderCardBody({ org, member, shortName, orgName, initials, period, cam
       <div id="card-flip-inner"
         role="button"
         tabindex="0"
+        data-no-fx="1"
         aria-label="Ketuk untuk membalik kartu anggota"
         class="w-full relative cursor-pointer select-none"
         style="transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); -webkit-transition: -webkit-transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); touch-action: manipulation; -webkit-tap-highlight-color: transparent; transform: ${_isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)'}; -webkit-transform: ${_isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)'};"
@@ -311,7 +332,7 @@ function renderCardBody({ org, member, shortName, orgName, initials, period, cam
               <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center font-black text-xs border border-white/25 shadow-xs overflow-hidden shrink-0">
                 ${org.meta?.logo ? `<img src="${escapeHtml(org.meta.logo)}" class="w-full h-full object-cover" alt="Logo">` : initials}
               </div>
-              <div class="text-[12px] font-black uppercase tracking-wider text-white leading-tight px-1 line-clamp-2">${escapeHtml(shortName)} &bull; ${escapeHtml(orgName)}</div>
+              <div class="${orgTitleFontClass} font-black uppercase tracking-wider text-white px-1 break-words w-full">${escapeHtml(shortName)} &bull; ${escapeHtml(orgName)}</div>
               <div class="${campusFontClass} text-white/70 uppercase tracking-widest leading-tight px-2 truncate max-w-full">${escapeHtml(campus)}</div>
             </div>
 
@@ -425,7 +446,7 @@ export function attachMemberCardListeners(org) {
     if (navigator.share) {
       navigator.share({
         title: 'Kartu Anggota Digital',
-        text: 'Kartu Tanda Anggota Resmi Ormawa',
+        text: `Kartu Tanda Anggota Resmi ${org?.meta?.shortName || 'Organisasi'}`,
         url: window.location.href
       }).catch(() => {});
     } else {

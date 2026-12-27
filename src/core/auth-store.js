@@ -74,6 +74,11 @@ class AuthStore {
     const res = await fetch(url, fetchOptions);
     if (res.status === 401) {
       await this.logout();
+      // Reload agar cache organisasi tidak lagi memuat kegiatan internal
+      if (!window.location.hash.startsWith('#/login')) {
+        window.location.hash = '#/';
+        window.location.reload();
+      }
     }
     return await res.json();
   }

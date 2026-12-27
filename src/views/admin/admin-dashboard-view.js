@@ -3,9 +3,10 @@
  * Fase 3: Integrasi Finansial, Dashboard Eksekutif Ramah Pengguna,
  * Rekapitulasi Realisasi Proker, dan Action Center Persetujuan Cepat.
  */
-import { escapeHtml, resolvePhotoUrl } from '../../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl } from '../../core/utils.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { showToast } from '../../components/toast.js';
+import { animateRollingNumber, applyStagger } from '../../core/motion.js';
 
 let _dashboardData = null;
 
@@ -268,20 +269,20 @@ export function attachAdminDashboardListeners() {
       }
       _dashboardData = res;
 
-      // 1. Update Hero Card Kas
-      if (balanceEl) balanceEl.textContent = formatRupiah(res.summary?.balance || 0);
-      if (incEl) incEl.textContent = '+' + formatRupiah(res.summary?.income_month || 0);
-      if (expEl) expEl.textContent = '-' + formatRupiah(res.summary?.expense_month || 0);
+      // 1. Update Hero Card Kas (Rolling Number)
+      if (balanceEl) animateRollingNumber(balanceEl, res.summary?.balance || 0, { format: 'currency' });
+      if (incEl) animateRollingNumber(incEl, res.summary?.income_month || 0, { format: 'currency', prefix: '+Rp\u00a0' });
+      if (expEl) animateRollingNumber(expEl, res.summary?.expense_month || 0, { format: 'currency', prefix: '-Rp\u00a0' });
 
-      // 2. Update KPI Pulse Cards
+      // 2. Update KPI Pulse Cards (Rolling Number)
       const kpiMembers = document.getElementById('kpi-active-members');
       const kpiEvents = document.getElementById('kpi-total-events');
       const kpiOrders = document.getElementById('kpi-pending-orders');
       const kpiBills = document.getElementById('kpi-unpaid-bills');
-      if (kpiMembers) kpiMembers.textContent = String(res.counts?.activeMembers ?? res.counts?.members ?? 0);
-      if (kpiEvents) kpiEvents.textContent = String(res.counts?.events ?? res.summary?.total_prokers ?? 0);
-      if (kpiOrders) kpiOrders.textContent = String(res.summary?.store_orders_count ?? 0);
-      if (kpiBills) kpiBills.textContent = String(res.summary?.unpaid_bills_count ?? 0);
+      if (kpiMembers) animateRollingNumber(kpiMembers, res.counts?.activeMembers ?? res.counts?.members ?? 0);
+      if (kpiEvents) animateRollingNumber(kpiEvents, res.counts?.events ?? res.summary?.total_prokers ?? 0);
+      if (kpiOrders) animateRollingNumber(kpiOrders, res.summary?.store_orders_count ?? 0);
+      if (kpiBills) animateRollingNumber(kpiBills, res.summary?.unpaid_bills_count ?? 0);
 
       // 3. Render Action Center (Pending Approvals)
       const pendingBills = res.pending_approvals?.billing_payments || [];
@@ -308,7 +309,7 @@ export function attachAdminDashboardListeners() {
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${b.proof_path ? `
-                  <button type="button" class="btn-view-proof size-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs" data-src="${escapeHtml(resolvePhotoUrl(b.proof_path))}" title="Lihat Bukti Transfer">
+                  <button type="button" class="btn-view-proof size-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs" data-src="${escapeHtml(secureFileUrl(b.proof_path))}" title="Lihat Bukti Transfer">
                     <i data-lucide="eye"></i>
                   </button>
                 ` : ''}
@@ -334,7 +335,7 @@ export function attachAdminDashboardListeners() {
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${o.proof_path ? `
-                  <button type="button" class="btn-view-proof size-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs" data-src="${escapeHtml(resolvePhotoUrl(o.proof_path))}" title="Lihat Bukti Transfer">
+                  <button type="button" class="btn-view-proof size-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs" data-src="${escapeHtml(secureFileUrl(o.proof_path))}" title="Lihat Bukti Transfer">
                     <i data-lucide="eye"></i>
                   </button>
                 ` : ''}

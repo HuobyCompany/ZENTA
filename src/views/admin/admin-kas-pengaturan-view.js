@@ -97,6 +97,7 @@ export function renderAdminKasPengaturanView(org) {
                   value: 'midtrans',
                   buttonClass: 'h-11 text-xs',
                   options: [
+                    { value: 'doku', label: 'DOKU (Checkout)' },
                     { value: 'midtrans', label: 'Midtrans (Snap)' },
                     { value: 'xendit', label: 'Xendit' },
                     { value: 'tripay', label: 'Tripay' },
@@ -119,14 +120,15 @@ export function renderAdminKasPengaturanView(org) {
             </div>
 
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 block">Server Key *</label>
-              <input type="password" id="setting-gateway-server-key" placeholder="Server Key..."
+              <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 block">Server Key / Secret Key *</label>
+              <input type="password" id="setting-gateway-server-key" placeholder="SK-... (DOKU) atau Mid-server-... (Midtrans)"
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-xs font-mono text-slate-900 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none transition">
+              <p class="text-[10px] text-slate-500 mt-1">Untuk <b>DOKU</b>: masukkan <b>Secret Key</b> (<code>SK-...</code>) dari <b>Settings → API Keys</b>. Untuk <b>Midtrans</b>: masukkan <b>Server Key</b> (<code>Mid-server-...</code>).</p>
             </div>
 
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 block">Client Key</label>
-              <input type="text" id="setting-gateway-client-key" placeholder="Client Key..."
+              <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 block">Client Key / Client ID</label>
+              <input type="text" id="setting-gateway-client-key" placeholder="BRN-... (DOKU Client ID) atau Client Key..."
                 class="w-full h-11 px-3.5 rounded-xl border border-[#E6E9F2] text-xs font-mono text-slate-900 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none transition">
             </div>
           </div>
@@ -418,7 +420,10 @@ async function loadSettings() {
       if (sKey) {
         sKey.value = '';
         sKey.dataset.hasKey = t.has_gateway_server_key ? '1' : '0';
-        sKey.placeholder = t.has_gateway_server_key ? '•••••••• (Tersimpan — kosongkan jika tidak diubah)' : 'SB-Mid-server-...';
+        const defaultServerPlaceholder = (t.payment_gateway_mode || 'sandbox') === 'production'
+          ? 'Mid-server-...'
+          : 'SB-Mid-server-...';
+        sKey.placeholder = t.has_gateway_server_key ? '•••••••• (Tersimpan — kosongkan jika tidak diubah)' : defaultServerPlaceholder;
       }
 
       const cKey = document.getElementById('setting-gateway-client-key');

@@ -41,13 +41,14 @@ export function renderAdminKegiatanFormView(org, { id = null } = {}) {
                 value: 'kegiatan',
                 icon: 'bi-tags-fill',
                 options: [
-                  { value: 'kegiatan', label: 'Kegiatan Biasa (Jabatan Pengurus Ormawa)', icon: 'bi-calendar-event' },
-                  { value: 'proker', label: 'Program Kerja (Kepanitiaan & Portofolio)', icon: 'bi-diagram-3-fill' }
+                  { value: 'kegiatan', label: 'Kegiatan (Jabatan Pengurus Ormawa)', icon: 'bi-calendar-event' },
+                  { value: 'proker', label: 'Program Kerja (Kepanitiaan & Portofolio)', icon: 'bi-diagram-3-fill' },
+                  { value: 'internal', label: 'Kegiatan Internal (Hanya Anggota/Admin)', icon: 'bi-calendar-event' }
                 ]
               })}
               <div class="mt-1.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-2" id="category-help-box">
                 <i data-lucide="info" class="text-primary text-xs shrink-0 mt-0.5"></i>
-                <span id="category-help-desc">Kegiatan Biasa: Tanpa struktur panitia. Saat presensi, jabatan anggota dicatat sesuai struktur organisasi resmi.</span>
+                <span id="category-help-desc">Kegiatan: Tanpa struktur panitia. Saat presensi, jabatan anggota dicatat sesuai struktur organisasi resmi.</span>
               </div>
             </div>
 
@@ -168,17 +169,33 @@ export async function attachAdminKegiatanFormListeners() {
     if (!catHelpDesc) return;
     if (val === 'proker') {
       catHelpDesc.textContent = 'Program Kerja: Memiliki struktur kepanitiaan baru. Anggota yang terdaftar sebagai panitia akan dicatat dengan jabatannya (mis: Ketua Pelaksana, Sie Acara) dan otomatis masuk ke portofolio rekam jejak anggota. Anggota non-panitia dicatat sebagai Peserta.';
+    } else if (val === 'internal') {
+      catHelpDesc.textContent = 'Kegiatan Internal: Hanya tampil untuk anggota & admin di panel dashboard. Tidak ada form pendaftaran publik dan tiket. Cocok untuk rapat internal, koordinasi, atau pelatihan tertutup.';
     } else {
-      catHelpDesc.textContent = 'Kegiatan Biasa: Tanpa kepanitiaan terpisah. Saat presensi, jabatan anggota dicatat sesuai struktur resmi organisasi saat ini.';
+      catHelpDesc.textContent = 'Kegiatan: Tanpa kepanitiaan terpisah. Saat presensi, jabatan anggota dicatat sesuai struktur resmi organisasi saat ini.';
     }
   };
 
   // Observe category dropdown value change
   const catDropdown = document.querySelector('[data-dropdown-id="form-ev-category"]');
+  const ticketFields = document.getElementById('form-ev-type')?.closest('.grid');
+  const capacityField = document.getElementById('form-ev-capacity')?.closest('.grid');
+
+  const toggleTicketFields = (val) => {
+    if (val === 'internal') {
+      if (ticketFields) ticketFields.classList.add('hidden');
+      if (capacityField) capacityField.classList.add('hidden');
+    } else {
+      if (ticketFields) ticketFields.classList.remove('hidden');
+      if (capacityField) capacityField.classList.remove('hidden');
+    }
+  };
+
   if (catDropdown) {
     catDropdown.querySelectorAll('[data-dropdown-value]').forEach(opt => {
       opt.addEventListener('click', () => {
         updateCategoryHelp(opt.dataset.dropdownValue);
+        toggleTicketFields(opt.dataset.dropdownValue);
       });
     });
   }
@@ -238,6 +255,7 @@ export async function attachAdminKegiatanFormListeners() {
     const startTime = document.getElementById('form-ev-start-time')?.value || '';
     const endTime = document.getElementById('form-ev-end-time')?.value || '';
 
+    const isInternal = categoryType === 'internal';
     const payload = {
       id: id || undefined,
       title: document.getElementById('form-ev-title')?.value.trim(),
@@ -245,10 +263,10 @@ export async function attachAdminKegiatanFormListeners() {
       start_time: startTime,
       end_time: endTime,
       location: document.getElementById('form-ev-location')?.value.trim(),
-      type: document.getElementById('form-ev-type')?.value || 'gratis',
-      price: parseRibuan(document.getElementById('form-ev-price')?.value || 0),
-      capacity: document.getElementById('form-ev-capacity')?.value ? Number(document.getElementById('form-ev-capacity').value) : '',
-      require_approval: document.getElementById('form-ev-require-approval')?.checked ? 1 : 0,
+      type: isInternal ? 'gratis' : (document.getElementById('form-ev-type')?.value || 'gratis'),
+      price: isInternal ? 0 : parseRibuan(document.getElementById('form-ev-price')?.value || 0),
+      capacity: isInternal ? '' : (document.getElementById('form-ev-capacity')?.value ? Number(document.getElementById('form-ev-capacity').value) : ''),
+      require_approval: isInternal ? 0 : (document.getElementById('form-ev-require-approval')?.checked ? 1 : 0),
       description: document.getElementById('form-ev-desc')?.value.trim(),
       category_type: categoryType,
       sponsors

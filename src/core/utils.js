@@ -249,6 +249,22 @@ export function resolvePhotoUrl(photoPath) {
   return `/${cleanPath}`;
 }
 
+// Direktori upload privat — diakses lewat endpoint secure-file (bukan URL statis)
+const PRIVATE_FILE_PREFIXES = ['uploads/registration/', 'uploads/payments/', 'uploads/event_proofs/', 'uploads/letters/'];
+
+/**
+ * URL aman untuk berkas upload: direktori privat dialihkan ke api secure-file
+ * (dengan otorisasi admin/member di server), direktori publik tetap statis.
+ */
+export function secureFileUrl(filePath) {
+  if (!filePath || typeof filePath !== 'string') return '';
+  const clean = filePath.replace(/^\/+/, '');
+  if (PRIVATE_FILE_PREFIXES.some((p) => clean.startsWith(p))) {
+    return `api/index.php?action=secure-file&path=${encodeURIComponent(clean)}`;
+  }
+  return resolvePhotoUrl(clean);
+}
+
 /**
  * Compresses an image file (File object) using an off-screen HTML5 Canvas.
  * Returns a Promise that resolves to a lightweight base64 Data URL (~100-200KB).
@@ -294,6 +310,18 @@ export function compressImageFile(file, maxWidth = 800, quality = 0.82) {
  */
 export function normalizePhoneNoLeadingZero(val) {
   return String(val || '').replace(/\D/g, '').replace(/^0+/, '');
+}
+
+/**
+ * Normalisasi nomor telepon untuk link wa.me / api.whatsapp.com (format internasional 62xxx).
+ * Menangani semua format tersimpan: "0812...", "8123...", "62812...", "+62 812...".
+ */
+export function waPhoneNumber(val) {
+  const digits = String(val || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('62')) return digits;
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  return '62' + digits;
 }
 
 /**

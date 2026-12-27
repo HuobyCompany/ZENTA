@@ -57,15 +57,17 @@ export function initGlobalButtonEffects() {
   if (_initialized || typeof document === 'undefined') return;
   _initialized = true;
 
-  document.addEventListener('pointerdown', (e) => {
+  document.addEventListener('click', (e) => {
     const effect = document.documentElement.dataset.btnEffect || 'ripple';
     if (effect === 'none') return;
 
     const target = e.target?.closest?.(BUTTON_SELECTOR);
     if (!target || target.hasAttribute('disabled') || target.dataset.noFx === '1') return;
+    // Hindari mutasi DOM/style pada tombol header, tombol fixed/FAB, atau tautan navigasi agar klik di PC selalu instan
+    if (target.closest('header') || window.getComputedStyle(target).position === 'fixed') return;
 
     if (effect === 'ripple' || effect === 'liquid') {
-      spawnRippleOrLiquid(target, e.clientX, e.clientY, effect);
+      requestAnimationFrame(() => spawnRippleOrLiquid(target, e.clientX, e.clientY, effect));
       return;
     }
 
@@ -78,4 +80,79 @@ export function initGlobalButtonEffects() {
       target.classList.remove('ormawa-fx-animating');
     }, 480);
   }, { passive: true });
+}
+
+/**
+ * Mengatur state visual tombol proses (idle | loading | success | error)
+ * untuk meningkatkan daya tarik & kejelasan feedback aksi.
+ */
+export function setButtonProcessState(btn, state = 'idle', labelText = '') {
+  if (!btn) return;
+
+  if (!btn.dataset.origHtml) {
+    btn.dataset.origHtml = btn.innerHTML;
+  }
+
+  clearTimeout(btn._processResetTimer);
+  btn.classList.remove('btn-process-loading', 'btn-process-success', 'btn-process-error');
+
+  if (state === 'loading') {
+    btn.disabled = true;
+    btn.classList.add('btn-process-loading');
+    const text = labelText || 'Memproses...';
+    btn.innerHTML = `
+      <span class="inline-flex items-center justify-center gap-2">
+        <span class="size-4 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0"></span>
+        <span>${text}</span>
+      </span>
+    `;
+  } else if (state === 'success') {
+    btn.disabled = true;
+    btn.classList.add('btn-process-success');
+    const text = labelText || 'Berhasil';
+    btn.innerHTML = `
+      <span class="inline-flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>${text}</span>
+      </span>
+    `;
+  } else if (state === 'error') {
+    btn.disabled = false;
+    btn.classList.add('btn-process-error');
+    if (labelText) {
+      btn.innerHTML = `<span>${labelText}</span>`;
+    }
+    btn._processResetTimer = setTimeout(() => {
+      setButtonProcessState(btn, 'idle');
+    }, 1100);
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+    }
+  }
+}
+
+/**
+ * Wrapper praktis untuk menjalankan task async pada tombol proses
+ */
+export async function withButtonProcess(btn, taskFn, {
+  loadingText = 'Memproses...',
+  successText = 'Berhasil',
+  resetDelay = 1000
+} = {}) {
+  if (!btn || btn.disabled) return;
+  setButtonProcessState(btn, 'loading', loadingText);
+  try {
+    const result = await taskFn();
+    setButtonProcessState(btn, 'success', successText);
+    if (resetDelay > 0) {
+      await new Promise(r => setTimeout(r, resetDelay));
+      setButtonProcessState(btn, 'idle');
+    }
+    return result;
+  } catch (err) {
+    setButtonProcessState(btn, 'error');
+    throw err;
+  }
 }

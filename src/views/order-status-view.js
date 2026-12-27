@@ -2,7 +2,7 @@
  * Ormawa 2.0 - Lacak Pesanan Publik & Kwitansi Digital (Guest Friendly)
  * Rute: #/order-status atau #/order-status/:code
  */
-import { escapeHtml, resolvePhotoUrl } from '../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl, waPhoneNumber } from '../core/utils.js';
 import { showToast } from '../components/toast.js';
 import { showConfirmModal } from '../components/confirm-modal.js';
 import { refreshIcons } from '../core/icons.js';
@@ -160,9 +160,14 @@ function renderOrderDetailCard(order, items, org, container, orgApiMeta = null, 
   };
 
   const adminWaRaw = org?.treasury?.whatsapp_admin || orgApiMeta?.whatsapp_admin || '';
-  const adminWaClean = adminWaRaw.replace(/^0/, '62').replace(/[^0-9]/g, '');
+  const adminWaClean = waPhoneNumber(adminWaRaw);
   const bankInfo = orgApiMeta?.bank_info || org?.treasury?.bank_info || '';
   const qrisImg = orgApiMeta?.manual_qris_image || org?.treasury?.manual_qris_image || '';
+  const payMode = orgApiMeta?.payment_mode || org?.treasury?.payment_mode || 'wa_biasa';
+  const isWaBiz = payMode === 'wa_business';
+  const orderWaPayUrl = adminWaClean
+    ? `https://wa.me/${adminWaClean}?text=${encodeURIComponent(`Halo Pengurus ${shortName}, saya ingin mengonfirmasi pembayaran pesanan #${order.order_code} sebesar ${fmtPrice(order.total)}.\n\nBerikut saya lampirkan foto bukti transfer di chat ini. Mohon dicek dan divalidasi. Terima kasih!`)}`
+    : '#';
 
   container.innerHTML = `
     <!-- STATUS CARD -->
@@ -227,6 +232,7 @@ function renderOrderDetailCard(order, items, org, container, orgApiMeta = null, 
             </div>
           ` : ''}
 
+          ${isWaBiz ? `
           <form id="form-track-upload-proof" class="flex flex-col gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
             <label class="text-xs font-bold text-amber-900">Unggah Bukti Pembayaran (JPG/PNG/WebP/PDF, maks 5MB)</label>
             <input type="file" id="track-proof-file" accept="image/jpeg,image/png,image/webp,application/pdf" required
@@ -243,6 +249,24 @@ function renderOrderDetailCard(order, items, org, container, orgApiMeta = null, 
               </button>
             </div>
           </form>
+          ` : `
+          <div class="flex flex-col gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <p class="text-[11px] text-emerald-800 leading-relaxed">
+              <strong>Bayar via WhatsApp:</strong> transfer sesuai nominal di atas, lalu tekan tombol di bawah dan <strong>lampirkan foto bukti transfer langsung di chat</strong>. Tidak perlu mengunggah apa pun di aplikasi.
+            </p>
+            <div class="flex items-center gap-2">
+              <a href="${orderWaPayUrl}" target="_blank" rel="noopener noreferrer"
+                class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span>Kirim Bukti Bayar via WA</span>
+              </a>
+              <button type="button" id="btn-buyer-cancel-order"
+                class="h-10 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs active:scale-95 transition">
+                Batalkan
+              </button>
+            </div>
+          </div>
+          `}
         </div>
       ` : ''}
 
@@ -253,7 +277,7 @@ function renderOrderDetailCard(order, items, org, container, orgApiMeta = null, 
             <span class="font-bold block">Bukti Pembayaran Sedang Diverifikasi</span>
             <span class="text-[11px] text-orange-800">Pengurus sedang memeriksa bukti transfer Anda. Status akan otomatis berubah ke Dibayar setelah dikonfirmasi.</span>
             ${order.proof_path && order.proof_path !== 'GATEWAY_VERIFIED' ? `
-              <a href="${escapeHtml(resolvePhotoUrl(order.proof_path))}" target="_blank" rel="noopener noreferrer"
+              <a href="${escapeHtml(secureFileUrl(order.proof_path))}" target="_blank" rel="noopener noreferrer"
                  class="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold text-orange-700 underline">
                 <i data-lucide="image" class="w-3.5 h-3.5"></i> Lihat Bukti yang Diunggah
               </a>

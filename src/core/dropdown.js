@@ -320,7 +320,9 @@ function openDropdown(root) {
 
   trigger.dataset.open = 'true';
   trigger.setAttribute('aria-expanded', 'true');
-  menu.classList.remove('hidden');
+  menu.classList.remove('hidden', 'ormawa-dropdown-in');
+  void menu.offsetWidth;
+  menu.classList.add('ormawa-dropdown-in');
   refreshIcons(menu);
 }
 

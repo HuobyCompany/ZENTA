@@ -191,7 +191,7 @@ export function renderAdminTemaView(org) {
                 <div class="flex items-center justify-center py-1 rounded-full bg-primary/10" id="preview-footer-active">
                   <i data-lucide="home" class="w-3.5 h-3.5"></i>
                 </div>
-                ${['newspaper', 'shopping-bag', 'user'].map((ic) => `
+                ${['newspaper', 'shopping-cart', 'user'].map((ic) => `
                   <div class="preview-footer-muted flex items-center justify-center py-1">
                     <i data-lucide="${ic}" class="w-3.5 h-3.5"></i>
                   </div>

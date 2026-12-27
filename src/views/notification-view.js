@@ -8,6 +8,9 @@ import { adminAuth } from '../core/admin-auth-store.js';
 import { router } from '../core/router.js';
 import { refreshIcons } from '../core/icons.js';
 import { showToast } from '../components/toast.js';
+import { renderListSkeleton } from '../components/skeleton.js';
+import { renderEmptyState } from '../components/empty-state.js';
+import { applyStagger } from '../core/motion.js';
 
 let _activeTab = 'all'; // all | transaction | event | announcement
 let _notifications = [];
@@ -79,10 +82,7 @@ export function renderNotificationView(org, { scope = 'member' } = {}) {
 
       <!-- CONTAINER LIST -->
       <div id="notifications-list" class="flex flex-col gap-2.5">
-        <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
-          <i data-lucide="loader-2" class="animate-spin text-2xl"></i>
-          <p class="text-xs mt-2">Memuat notifikasi...</p>
-        </div>
+        ${renderListSkeleton(5)}
       </div>
 
     </div>
@@ -105,16 +105,22 @@ function renderList() {
   }
 
   if (!filtered.length) {
-    container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-[#E6E9F2] p-8 text-center text-slate-400">
-        <div class="size-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-2 text-xl">
-          <i data-lucide="bell-off"></i>
-        </div>
-        <p class="text-xs font-bold text-slate-700">Tidak ada notifikasi</p>
-        <p class="text-[12px] text-slate-400 mt-0.5">Semua riwayat transaksi dan pembaruan terbaru akan tercatat di sini.</p>
-      </div>
-    `;
+    container.innerHTML = renderEmptyState({
+      icon: 'bell-off',
+      title: 'Tidak Ada Notifikasi',
+      description: _activeTab !== 'all'
+        ? 'Belum ada notifikasi pada kategori ini. Lihat semua notifikasi untuk info lengkap.'
+        : 'Semua riwayat transaksi dan pembaruan terbaru akan tercatat di sini.',
+      actionText: _activeTab !== 'all' ? 'Lihat Semua Notifikasi' : 'Kembali ke Beranda',
+      actionId: _activeTab !== 'all' ? 'btn-reset-notif-tab' : '',
+      actionUrl: _activeTab !== 'all' ? '' : (_currentScope === 'admin' ? '#/admin' : '#/'),
+      actionIcon: _activeTab !== 'all' ? 'layers' : 'home'
+    });
+    document.getElementById('btn-reset-notif-tab')?.addEventListener('click', () => {
+      document.querySelector('.notif-tab-btn[data-tab="all"]')?.click();
+    });
     refreshIcons(container);
+  applyStagger(container, '.notif-card', { delayStep: 42 });
     return;
   }
 
@@ -132,7 +138,7 @@ function renderList() {
     let badgeColor = 'bg-slate-100 text-slate-700';
 
     if (isOrder) {
-      lucideIcon = 'shopping-bag';
+      lucideIcon = 'shopping-cart';
       iconBoxCls = 'text-emerald-600 bg-emerald-50 border-emerald-100';
       badgeText = 'Pesanan Toko';
       badgeColor = 'bg-emerald-50 text-emerald-700 border border-emerald-200/70';
@@ -248,6 +254,7 @@ function renderList() {
   });
 
   refreshIcons(container);
+  applyStagger(container, '.notif-card', { delayStep: 42 });
 }
 
 function formatTime(dateStr) {

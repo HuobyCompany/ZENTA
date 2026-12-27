@@ -2,7 +2,7 @@
  * Ormawa 2.0 - Google Form Builder & Responses Management View (#/admin/form-pendaftaran)
  * Antarmuka Form Builder & Responses Table persis Google Forms untuk Pendaftaran Mahasiswa
  */
-import { escapeHtml, formatDateIndo } from '../../core/utils.js';
+import { escapeHtml, formatDateIndo, secureFileUrl } from '../../core/utils.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { store } from '../../core/data-store.js';
 import { showToast } from '../../components/toast.js';
@@ -164,6 +164,7 @@ export function renderAdminFormBuilderView() {
 function renderQuestionsTab() {
   const form = _formData || {};
   const fields = _fields || [];
+  const acad = store.getAcademicLabels();
 
   return `
     <div class="flex flex-col gap-4 animate-fade-in">
@@ -176,7 +177,7 @@ function renderQuestionsTab() {
         <div class="p-4 sm:p-5 flex flex-col gap-3">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Judul Formulir</label>
-            <input type="text" id="builder-form-title" value="${escapeHtml(form.title || 'Formulir Pendaftaran Mahasiswa Baru')}"
+            <input type="text" id="builder-form-title" value="${escapeHtml(form.title || `Formulir Pendaftaran ${acad.member_type_label} Baru`)}"
               placeholder="Judul Formulir Pendaftaran"
               class="w-full text-base sm:text-lg font-bold text-slate-900 border-b-2 border-transparent hover:border-slate-200 focus:border-primary focus:outline-none pb-1 transition">
           </div>
@@ -477,6 +478,7 @@ function renderResponsesTab() {
     );
   }
 
+  const acad = store.getAcademicLabels();
   const countPending = submissions.filter(s => s.status === 'pending').length;
   const countApproved = submissions.filter(s => s.status === 'approved').length;
   const countRejected = submissions.filter(s => s.status === 'rejected').length;
@@ -502,7 +504,7 @@ function renderResponsesTab() {
                 ${isOpen ? 'Menerima tanggapan' : 'Tidak menerima tanggapan'}
               </span>
               <span class="text-xs text-slate-400">
-                ${isOpen ? 'Pendaftaran Mahasiswa DIBUKA' : 'Pendaftaran DITUTUP'}
+                ${isOpen ? `Pendaftaran ${escapeHtml(acad.member_type_label)} DIBUKA` : 'Pendaftaran DITUTUP'}
               </span>
             </div>
 
@@ -540,7 +542,7 @@ function renderResponsesTab() {
             <i data-lucide="search" class="w-4 h-4"></i>
           </span>
           <input type="text" id="submissions-search" value="${escapeHtml(_searchQuery)}"
-            placeholder="Cari berdasarkan NIM, nama lengkap, atau kontak..."
+            placeholder="Cari berdasarkan ${escapeHtml(acad.student_id_label)}, nama lengkap, atau kontak..."
             class="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-primary transition shadow-2xs">
         </div>
 
@@ -581,7 +583,7 @@ function renderResponsesTab() {
               <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
                 <th class="py-3 px-3.5 w-12 text-center">No</th>
                 <th class="py-3 px-3.5">Waktu Daftar</th>
-                <th class="py-3 px-3.5">NIM</th>
+                <th class="py-3 px-3.5">${escapeHtml(acad.student_id_label)}</th>
                 <th class="py-3 px-3.5">Nama Lengkap</th>
                 <th class="py-3 px-3.5">Berkas / Foto</th>
                 <th class="py-3 px-3.5">Kontak</th>
@@ -636,7 +638,7 @@ function renderTableRows(submissions) {
         <td class="py-3 px-3.5 font-bold text-slate-900">${escapeHtml(sub.full_name || '-')}</td>
         <td class="py-3 px-3.5">
           ${fileAns ? `
-            <a href="${escapeHtml(fileAns.file_path)}" target="_blank"
+            <a href="${escapeHtml(secureFileUrl(fileAns.file_path))}" target="_blank"
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold hover:bg-slate-200 transition"
               title="Buka Berkas: ${escapeHtml(fileAns.file_name || 'Berkas')}">
               <i data-lucide="${fileAns.file_path.endsWith('.pdf') ? 'file-text' : 'image'}" class="w-3.5 h-3.5 text-primary"></i>
@@ -698,7 +700,7 @@ function openSubmissionModal(subId) {
         </div>
         <div>
           <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(sub.full_name || 'Detail Pendaftar')}</h3>
-          <p class="text-xs font-mono text-slate-500">NIM: ${escapeHtml(sub.nim || '-')} &bull; Terdaftar: ${formatDateIndo(sub.created_at)}</p>
+          <p class="text-xs font-mono text-slate-500">${escapeHtml(store.getAcademicLabels().student_id_label)}: ${escapeHtml(sub.nim || '-')} &bull; Terdaftar: ${formatDateIndo(sub.created_at)}</p>
         </div>
       </div>
       <button type="button" id="btn-close-modal" class="size-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer">
@@ -717,7 +719,7 @@ function openSubmissionModal(subId) {
             <span class="font-bold text-slate-900">${escapeHtml(sub.full_name)}</span>
           </div>
           <div>
-            <span class="text-slate-400 block text-xs">Nomor Induk Mahasiswa (NIM)</span>
+            <span class="text-slate-400 block text-xs">${escapeHtml(store.getAcademicLabels().student_id_full)}</span>
             <span class="font-mono font-bold text-slate-900">${escapeHtml(sub.nim)}</span>
           </div>
           <div>
@@ -740,11 +742,12 @@ function openSubmissionModal(subId) {
           valDisplay = `
             <div class="flex flex-col gap-2 mt-1">
               ${isImg ? `
-                <div class="max-w-xs rounded-xl overflow-hidden border border-slate-200 shadow-xs">
-                  <img src="${escapeHtml(ans.file_path)}" alt="Berkas Unggahan" class="w-full max-h-56 object-cover cursor-pointer hover:opacity-95 transition" onclick="window.open('${escapeHtml(ans.file_path)}', '_blank')">
-                </div>
+                <a href="${escapeHtml(secureFileUrl(ans.file_path))}" target="_blank" rel="noopener noreferrer"
+                  class="block max-w-xs rounded-xl overflow-hidden border border-slate-200 shadow-xs">
+                  <img src="${escapeHtml(secureFileUrl(ans.file_path))}" alt="Berkas Unggahan" class="w-full max-h-56 object-cover cursor-pointer hover:opacity-95 transition">
+                </a>
               ` : ''}
-              <a href="${escapeHtml(ans.file_path)}" target="_blank"
+              <a href="${escapeHtml(secureFileUrl(ans.file_path))}" target="_blank"
                 class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold w-max transition">
                 <i data-lucide="${ans.file_path.endsWith('.pdf') ? 'file-text' : 'download'}" class="w-3.5 h-3.5 text-primary"></i>
                 <span>Unduh Berkas: ${escapeHtml(ans.file_name || 'Dokumen')}</span>
@@ -880,7 +883,8 @@ async function saveRegistrationForm() {
   if (_isSaving) return;
   syncFieldsFromDom();
 
-  const title = (_formData?.title || '').trim() || 'Formulir Pendaftaran Mahasiswa Baru';
+  const acad = store.getAcademicLabels();
+  const title = (_formData?.title || '').trim() || `Formulir Pendaftaran ${acad.member_type_label} Baru`;
   const description = (_formData?.description || '').trim();
 
   // Validate and build clean fields

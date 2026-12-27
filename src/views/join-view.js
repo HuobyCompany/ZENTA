@@ -2,9 +2,11 @@
  * Ormawa 2.0 - Join / Student Registration View (#/gabung)
  * Formulir Pendaftaran Mahasiswa Baru Online dengan Tampilan & UI/UX Google Forms
  */
-import { escapeHtml } from '../core/utils.js';
+import { escapeHtml, waPhoneNumber } from '../core/utils.js';
 import { showToast } from '../components/toast.js';
 import { showConfirmModal } from '../components/confirm-modal.js';
+import { getAcademicLabels } from '../core/education-presets.js';
+import { renderProfileSkeleton } from '../components/skeleton.js';
 
 let _activeUploadedFiles = {}; // { [fieldKey]: { data: base64, name: string, size: number, mime: string } }
 
@@ -14,10 +16,7 @@ export function renderJoinView(org) {
       <div class="max-w-2xl lg:max-w-3xl mx-auto w-full flex flex-col gap-4" id="join-dynamic-container">
         
         <!-- SKELETON / LOADING CARD -->
-        <div class="bg-white rounded-2xl border border-[#DADCE0] p-8 text-center text-slate-400 shadow-xs flex flex-col items-center gap-3">
-          <i data-lucide="loader-2" class="animate-spin text-3xl text-[#673AB7]"></i>
-          <p class="text-xs font-semibold">Memuat formulir pendaftaran...</p>
-        </div>
+        ${renderProfileSkeleton(3)}
 
       </div>
     </div>
@@ -28,6 +27,7 @@ export function renderJoinView(org) {
  * Render Google Forms Public Filling Page
  */
 function renderOpenFormHtml(org, form, fields) {
+  const acad = getAcademicLabels(org);
   const shortName = org?.meta?.shortName || org?.meta?.name || 'Organisasi';
   const logo = org?.meta?.logo || '';
   const requirePin = Boolean(form.require_pin !== false);
@@ -50,9 +50,9 @@ function renderOpenFormHtml(org, form, fields) {
               </div>
             `}
             <div>
-              <span class="text-[11px] font-black uppercase tracking-wider text-[#673AB7]">Pendaftaran Mahasiswa Baru</span>
+              <span class="text-[11px] font-black uppercase tracking-wider text-[#673AB7]">Pendaftaran ${escapeHtml(acad.member_type_label)} Baru</span>
               <h1 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-                ${escapeHtml(form.title || 'Formulir Pendaftaran Mahasiswa')}
+                ${escapeHtml(form.title || `Formulir Pendaftaran ${acad.member_type_label}`)}
               </h1>
             </div>
           </div>
@@ -288,7 +288,7 @@ function renderClosedFormHtml(org, form) {
   const shortName = org?.meta?.shortName || org?.meta?.name || 'Organisasi';
   const c = org?.contact || {};
   const wa = org?.treasury?.whatsapp_admin || org?.meta?.whatsapp || c.whatsapp || '';
-  const cleanWa = wa ? String(wa).replace(/[^0-9]/g, '') : '';
+  const cleanWa = waPhoneNumber(wa);
 
   return `
     <div class="max-w-xl mx-auto w-full bg-white rounded-2xl border border-[#DADCE0] shadow-xs overflow-hidden animate-fade-in">
@@ -301,9 +301,9 @@ function renderClosedFormHtml(org, form) {
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <h2 class="text-xl font-black text-slate-900">${escapeHtml(form.title || 'Pendaftaran Mahasiswa')}</h2>
+          <h2 class="text-xl font-black text-slate-900">${escapeHtml(form.title || `Pendaftaran ${getAcademicLabels(org).member_type_label}`)}</h2>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mt-1">
-            ${escapeHtml(form.closed_message || 'Formulir pendaftaran mahasiswa saat ini sudah tidak menerima tanggapan. Silakan hubungi pengurus jika Anda merasa ini adalah kekeliruan.')}
+            ${escapeHtml(form.closed_message || `Formulir pendaftaran ${getAcademicLabels(org).member_type_label.toLowerCase()} saat ini sudah tidak menerima tanggapan. Silakan hubungi pengurus jika Anda merasa ini adalah kekeliruan.`)}
           </p>
         </div>
 
@@ -330,7 +330,7 @@ function renderSuccessSubmissionHtml(org, regNumber) {
   const shortName = org?.meta?.shortName || org?.meta?.name || 'Organisasi';
   const c = org?.contact || {};
   const wa = org?.treasury?.whatsapp_admin || org?.meta?.whatsapp || c.whatsapp || '';
-  const cleanWa = wa ? String(wa).replace(/[^0-9]/g, '') : '';
+  const cleanWa = waPhoneNumber(wa);
 
   return `
     <div class="max-w-xl mx-auto w-full bg-white rounded-2xl border border-[#DADCE0] shadow-xs overflow-hidden animate-fade-in">
@@ -358,7 +358,7 @@ function renderSuccessSubmissionHtml(org, regNumber) {
 
         <div class="w-full flex flex-col gap-2.5 pt-3 max-w-xs">
           ${cleanWa ? `
-            <a href="https://wa.me/${cleanWa}?text=Halo%20Admin,%20saya%20sudah%20mengisi%20formulir%20pendaftaran%20mahasiswa%20(ID:%20${encodeURIComponent(regNumber)})." target="_blank"
+            <a href="https://wa.me/${cleanWa}?text=Halo%20Admin,%20saya%20sudah%20mengisi%20formulir%20pendaftaran%20${encodeURIComponent(getAcademicLabels(org).member_type_label.toLowerCase())}%20(ID:%20${encodeURIComponent(regNumber)})." target="_blank"
               class="w-full h-11 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition shadow-xs">
               <i data-lucide="message-circle"></i> Konfirmasi ke WhatsApp Pengurus
             </a>

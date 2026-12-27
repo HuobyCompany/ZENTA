@@ -52,7 +52,7 @@ Options -Indexes
         Header set X-Content-Type-Options "nosniff"
         Header set X-Frame-Options "SAMEORIGIN"
         Header set Referrer-Policy "strict-origin-when-cross-origin"
-        Header set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://api.qrserver.com https://app.midtrans.com https://app.sandbox.midtrans.com data: blob:;"
+        Header set Content-Security-Policy "default-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://api.qrserver.com https://app.midtrans.com https://app.sandbox.midtrans.com data: blob:;"
     </FilesMatch>
 
     # Aset statis gambar & ikon: cache agresif untuk performa

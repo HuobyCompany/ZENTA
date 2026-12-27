@@ -2,10 +2,13 @@
  * Ormawa 2.0 - Market View (GoFood & Modern E-Commerce Style)
  * Halaman: Etalase, Detail Produk, Keranjang Belanja, Checkout, Pembayaran (Dual-Mode), Hasil Transaksi
  */
-import { escapeHtml } from '../core/utils.js';
+import { escapeHtml, waPhoneNumber } from '../core/utils.js';
 import { showToast } from '../components/toast.js';
 import { showConfirmModal } from '../components/confirm-modal.js';
 import { auth } from '../core/auth-store.js';
+import { renderQrisSvg, openMidtransSnapFallback } from '../core/midtrans-snap.js';
+import { renderEmptyState } from '../components/empty-state.js';
+import { navigateWithSharedElement, applyStagger } from '../core/motion.js';
 
 // ─────────────────────────────────────────────
 // STATE & STORAGE KERANJANG (Client-side localStorage)
@@ -147,6 +150,28 @@ function setActiveOrderSession(orderData) {
   } catch (e) {}
 }
 
+function clearActiveOrderSession() {
+  setActiveOrderSession(null);
+  _currentOrder = {
+    orderId: null,
+    orderCode: null,
+    total: 0,
+    mode: 'manual_whatsapp',
+    gatewayEnabled: false,
+    whatsappUrl: '',
+    manualQrisImage: '',
+    bankInfo: '',
+    items: [],
+    name: '',
+    phone: '',
+    address: '',
+    notes: '',
+    qris: null,
+    isPaid: false,
+    receiptNo: null
+  };
+}
+
 let _currentOrder = getActiveOrderSession() || {
   orderId: null,
   orderCode: null,
@@ -160,7 +185,10 @@ let _currentOrder = getActiveOrderSession() || {
   name: '',
   phone: '',
   address: '',
-  notes: ''
+  notes: '',
+  qris: null,
+  isPaid: false,
+  receiptNo: null
 };
 
 // State detail produk saat dibuka
@@ -249,7 +277,7 @@ export function renderMarketView(org) {
           <a href="#/market/keranjang"
             class="relative w-10 h-10 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-primary hover:border-primary active:scale-95 transition shrink-0"
             aria-label="Lihat Keranjang">
-            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
             ${totalCount > 0 ? `
               <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[10px] font-black flex items-center justify-center shadow-xs ring-2 ring-white animate-in zoom-in-50">
                 ${totalCount > 99 ? '99+' : totalCount}
@@ -339,7 +367,7 @@ export function renderMarketView(org) {
             class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900 text-white shadow-xl shadow-slate-900/20 active:scale-[0.98] transition">
             <div class="flex items-center gap-3">
               <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-emerald-400 font-black">
-                <i data-lucide="shopping-bag" class="text-lg"></i>
+                <i data-lucide="shopping-cart" class="text-lg"></i>
               </div>
               <div>
                 <p class="text-[12px] font-medium text-slate-300">${totalCount} Barang di Keranjang</p>
@@ -363,13 +391,13 @@ function renderProductGrid(products) {
     <a href="#/market/${prod.id}"
       class="product-link bg-white rounded-[16px] border border-[#E6E9F2] overflow-hidden active:scale-[0.97] transition shadow-xs flex flex-col cursor-pointer"
       data-product-card data-id="${prod.id}" data-category="${escapeHtml(prod.category || '')}" data-name="${escapeHtml((prod.name || '').toLowerCase())}">
-      <div class="w-full aspect-square relative overflow-hidden bg-slate-50">
+      <div class="w-full aspect-square relative overflow-hidden bg-slate-50" data-shared-cover="product-cover-${prod.id}">
         ${renderProductPlaceholder(prod, 'md')}
         ${prod.status === 'Pre-Order' ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-primary text-primary-contrast text-[11px] font-bold shadow-xs">Pre-Order</span>' : '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold shadow-xs">Ready</span>'}
         ${prod.isNew ? '<span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-bold shadow-xs">Baru</span>' : ''}
       </div>
       <div class="p-3 flex flex-col flex-1 justify-between">
-        <h3 class="font-bold text-slate-900 text-[13px] line-clamp-2 leading-tight">${escapeHtml(prod.name)}</h3>
+        <h3 class="font-bold text-slate-900 text-[13px] line-clamp-2 leading-tight" data-shared-title="product-title-${prod.id}">${escapeHtml(prod.name)}</h3>
         <div class="mt-2 pt-1 border-t border-slate-50 flex items-center justify-between">
           <span class="text-[14px] font-extrabold text-primary">${fmtPrice(prod.price)}</span>
           <span class="text-[11px] text-slate-400">${(prod.soldCount || 0).toLocaleString('id-ID')} terjual</span>
@@ -420,7 +448,7 @@ export function renderProductDetailView(org, productId) {
   _detailState.qty = 1;
 
   const adminWa = org.treasury?.whatsapp_admin || org.whatsapp || '6281234567890';
-  const cleanWa = adminWa.replace(/^0/, '62').replace(/[^0-9]/g, '');
+  const cleanWa = waPhoneNumber(adminWa);
   const waAskUrl = `https://wa.me/${cleanWa}?text=` + encodeURIComponent(`Halo Pengurus ${shortName}, saya ingin menanyakan ketersediaan dan detail untuk produk: *${product.name}*`);
 
   const relatedProducts = products.filter(p => String(p.id) !== String(product.id)).slice(0, 4);
@@ -430,7 +458,7 @@ export function renderProductDetailView(org, productId) {
       <div class="flex flex-col lg:grid lg:grid-cols-12 lg:gap-7 lg:px-7 lg:pt-6 lg:items-start">
 
         <!-- FOTO PRODUK DENGAN HERO CARD -->
-        <div class="w-full aspect-square bg-slate-50 relative overflow-hidden lg:col-span-5 lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:shadow-xs lg:sticky lg:top-20">
+        <div data-shared-id="product-cover-${product.id}" class="w-full aspect-square bg-slate-50 relative overflow-hidden lg:col-span-5 lg:rounded-[24px] lg:border lg:border-[#E6E9F2] lg:shadow-xs lg:sticky lg:top-20">
           ${renderProductPlaceholder(product, 'lg')}
         </div>
 
@@ -439,7 +467,7 @@ export function renderProductDetailView(org, productId) {
 
           <!-- INFO HARGA & JUDUL PRODUK -->
           <div class="px-5 lg:px-0 pt-5 lg:pt-0 pb-2 flex flex-col gap-1">
-            <h1 class="text-[20px] lg:text-[24px] font-extrabold text-slate-900 leading-snug tracking-tight">${escapeHtml(product.name)}</h1>
+            <h1 data-shared-id="product-title-${product.id}" class="text-[20px] lg:text-[24px] font-extrabold text-slate-900 leading-snug tracking-tight">${escapeHtml(product.name)}</h1>
             <div class="flex items-center gap-3 mt-1.5">
               <span class="text-[24px] lg:text-[28px] font-black text-primary">${fmtPrice(product.price)}</span>
               <span class="text-[12px] text-slate-400 font-medium">${(product.soldCount || 0).toLocaleString('id-ID')} terjual</span>
@@ -477,7 +505,7 @@ export function renderProductDetailView(org, productId) {
             <!-- Beli Sekarang -->
             <button type="button" id="btn-buy-now"
               class="flex-1 h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
-              <i data-lucide="shopping-bag" class="text-lg"></i>
+              <i data-lucide="shopping-cart" class="text-lg"></i>
               <span>Beli Sekarang</span>
             </button>
           </div>
@@ -506,7 +534,7 @@ export function renderProductDetailView(org, productId) {
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-slate-500">Pengambilan</span>
-                <span class="font-bold text-slate-800">Ruang Ormawa / Dikirim</span>
+                <span class="font-bold text-slate-800">${escapeHtml(org?.labels?.secretariat_label || 'Ruang Sekretariat')} / Dikirim</span>
               </div>
             </div>
           </div>
@@ -566,7 +594,7 @@ export function renderCartView(org) {
       <div class="flex flex-col w-full min-w-0 min-h-[70vh] items-center justify-center px-5 py-12" id="cart-view-root">
         <div class="w-full max-w-sm flex flex-col items-center text-center">
           <div class="w-20 h-20 rounded-3xl bg-slate-100 flex items-center justify-center mb-4 text-slate-400">
-            <i data-lucide="shopping-bag" class="text-4xl"></i>
+            <i data-lucide="shopping-cart" class="text-4xl"></i>
           </div>
           <h2 class="text-[18px] font-extrabold text-slate-800">Keranjang Belanja Kosong</h2>
           <p class="text-[13px] text-slate-500 mt-1.5 leading-relaxed max-w-xs">
@@ -735,11 +763,14 @@ export function renderCheckoutView(org, productId) {
   const totalPrice = cartItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const totalCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
 
-  // Pre-fill dari profil anggota jika sedang login
+  // Bersihkan sesi pesanan lama agar pesanan yang sudah dibatalkan/selesai tidak terbawa lagi ke checkout baru
+  clearActiveOrderSession();
+
+  // Pre-fill HANYA dari profil anggota yang sedang login (bukan dari pesanan lama)
   const member = auth.getMember();
-  const prefillName = _currentOrder.name || member?.name || '';
-  const prefillPhone = _currentOrder.phone || member?.phone || member?.whatsapp || '';
-  const prefillAddress = _currentOrder.address || member?.address || '';
+  const prefillName = member?.name || '';
+  const prefillPhone = member?.phone || member?.whatsapp || '';
+  const prefillAddress = member?.address || '';
 
   const isGateway = !!org.treasury?.payment_gateway_enabled;
 
@@ -792,7 +823,7 @@ export function renderCheckoutView(org, productId) {
           </div>
           <div>
             <label class="text-[12px] font-bold text-slate-700 mb-1.5 block">Alamat / Lokasi Pengambilan <span class="text-rose-500">*</span></label>
-            <textarea id="checkout-address" placeholder="Contoh: Gedung PKM Lantai 2 / Ruang Ormawa, atau alamat lengkap pengiriman..." rows="3"
+            <textarea id="checkout-address" placeholder="Contoh: ${org?.labels?.education_level === 'school' ? 'Ruang OSIS / Kelas X RPL 1' : 'Gedung PKM Lantai 2 / Ruang Ormawa'}, atau alamat lengkap pengiriman..." rows="3"
               class="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E9F2] bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-[14px] text-slate-800 transition resize-none">${escapeHtml(prefillAddress)}</textarea>
           </div>
           <div>
@@ -827,22 +858,22 @@ export function renderCheckoutView(org, productId) {
               <span class="text-[13px] font-bold text-slate-900">
                 ${
                   (org.treasury?.payment_mode === 'gateway' || org.treasury?.payment_gateway_enabled)
-                    ? 'Payment Gateway Otomatis'
+                    ? 'QRIS Instan (Semua E-Wallet & Mobile Banking)'
                     : (org.treasury?.payment_mode === 'wa_business' ? 'Transfer & Konfirmasi WhatsApp API' : 'Transfer & WhatsApp Manual')
                 }
               </span>
               <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                 (org.treasury?.payment_mode === 'gateway' || org.treasury?.payment_gateway_enabled)
-                  ? 'bg-blue-100 text-blue-700'
+                  ? 'bg-emerald-100 text-emerald-700'
                   : (org.treasury?.payment_mode === 'wa_business' ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700')
               }">
-                ${(org.treasury?.payment_mode === 'gateway' || org.treasury?.payment_gateway_enabled) ? 'Instan' : 'Resmi'}
+                ${(org.treasury?.payment_mode === 'gateway' || org.treasury?.payment_gateway_enabled) ? 'QRIS' : 'Resmi'}
               </span>
             </div>
             <p class="text-[12px] text-slate-500 mt-1 leading-relaxed">
               ${
                 (org.treasury?.payment_mode === 'gateway' || org.treasury?.payment_gateway_enabled)
-                  ? 'Pembayaran online instan via QRIS, Virtual Account, & E-Wallet. Sistem memverifikasi otomatis tanpa cek manual.'
+                  ? 'Scan QRIS langsung di halaman berikutnya menggunakan aplikasi pembayaran apa saja (GoPay, OVO, DANA, ShopeePay, LinkAja, atau M-Banking).'
                   : (org.treasury?.payment_mode === 'wa_business'
                     ? 'Transfer ke rekening resmi atau QRIS, lalu unggah bukti. WhatsApp Business kami akan mengirimkan konfirmasi & kwitansi 20 digit secara otomatis.'
                     : 'Transfer ke rekening resmi / QRIS dan hubungi pengurus via WhatsApp. Kwitansi resmi akan diterbitkan setelah verifikasi.')
@@ -958,22 +989,35 @@ export function renderPaymentView(org, productId) {
 
       <!-- KONTEN INTI BERDASARKAN 3 MODE -->
       ${isGateway ? `
-        <!-- MODE A: PAYMENT GATEWAY AKTIF -->
+        <!-- MODE A: QRIS KUSTOM ORMAWA 2.0 (TANPA TEMPLATE MIDTRANS & TANPA BANK) -->
         <div class="px-5 pt-4 flex flex-col gap-3">
-          <div class="bg-white rounded-[18px] border border-[#E6E9F2] p-4 flex flex-col gap-3">
-            <div class="flex items-center gap-2.5 text-primary font-bold text-[14px]">
-              <i data-lucide="shield-alert" class="text-lg"></i>
-              <span>Verifikasi Otomatis Payment Gateway</span>
-            </div>
-            <p class="text-[13px] text-slate-600 leading-relaxed">
-              Pesanan Anda diproses via Payment Gateway resmi. Anda dapat membayar melalui <strong>QRIS (Semua E-Wallet)</strong>, <strong>Virtual Account Bank</strong>, atau <strong>Transfer</strong>.
-            </p>
-            <div class="bg-blue-50/80 rounded-xl p-3 border border-blue-100 flex items-start gap-2.5">
-              <i data-lucide="info" class="text-blue-500 text-sm mt-0.5"></i>
-              <span class="text-[12px] text-blue-900 leading-snug">
-                Setelah pembayaran terdeteksi lunas, sistem akan otomatis mengubah status pesanan menjadi <strong>DIBAYAR</strong>, mencatat pemasukan kas organisasi, dan menerbitkan kwitansi 20 digit murni.
+          <div class="bg-white rounded-[22px] border border-[#E6E9F2] p-5 shadow-xs flex flex-col items-center text-center gap-3">
+            <div class="flex items-center justify-between w-full pb-2.5 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase tracking-wider">QRIS Resmi</span>
+                <span class="text-xs font-bold text-slate-700">${escapeHtml(shortName)}</span>
+              </div>
+              <span id="qris-countdown" class="text-[11px] font-mono font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                Menunggu Scan
               </span>
             </div>
+
+            <div id="qris-image-wrapper" class="p-3 bg-white rounded-2xl border-2 border-slate-100 shadow-sm w-[230px] h-[230px] flex items-center justify-center">
+              ${order.qris?.qr_url ? `
+                <img src="${escapeHtml(order.qris.qr_url)}" alt="QRIS Pembayaran ${escapeHtml(orderCode)}" class="w-full h-full object-contain rounded-xl">
+              ` : `
+                <div class="flex flex-col items-center gap-2 text-slate-400">
+                  <i data-lucide="loader-2" class="w-7 h-7 animate-spin text-primary"></i>
+                  <span class="text-[11px] font-semibold">Menyiapkan QRIS...</span>
+                </div>
+              `}
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <p class="text-[13px] font-extrabold text-slate-900">Scan QRIS untuk Membayar ${fmtPrice(total)}</p>
+            </div>
+
+            <div id="qris-error-box" class="hidden w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
           </div>
         </div>
       ` : (isWaBiz ? `
@@ -1073,7 +1117,7 @@ export function renderPaymentView(org, productId) {
             <div class="flex items-start gap-3">
               <div class="w-6 h-6 rounded-full bg-[var(--color-primary-10)] text-primary text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">3</div>
               <p class="text-[12px] text-slate-600 leading-relaxed flex-1">
-                Lampirkan foto struk transfer Anda agar segera diverifikasi oleh pengurus (maksimal 1×24 jam).
+                Setelah transfer, <strong>lampirkan foto bukti transfer langsung di chat WhatsApp</strong> tersebut. Tidak perlu mengunggah apa pun di aplikasi (verifikasi maksimal 1×24 jam).
               </p>
             </div>
           </div>
@@ -1083,11 +1127,18 @@ export function renderPaymentView(org, productId) {
       <!-- STICKY FOOTER PEMBAYARAN -->
       <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-[#E6E9F2] px-5 py-3 z-30 flex flex-col gap-2 shadow-lg lg:static lg:z-auto lg:translate-x-0 lg:max-w-none lg:mx-5 lg:mt-4 lg:rounded-[18px] lg:border lg:shadow-xs lg:p-5">
         ${isGateway ? `
-          <button type="button" id="btn-confirm-gateway"
-            class="w-full h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[15px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
-            <i data-lucide="shield-check" class="text-lg"></i>
-            <span>Bayar Sekarang via Payment Gateway</span>
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-check-qris-status"
+              class="h-11 rounded-xl bg-primary text-primary-contrast font-bold text-[13px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-sm">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Cek Status Bayar</span>
+            </button>
+            <button type="button" id="btn-reload-qris"
+              class="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[13px] flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <i data-lucide="qr-code" class="w-4 h-4"></i>
+              <span>Muat Ulang QRIS</span>
+            </button>
+          </div>
         ` : (isWaBiz ? `
           <button type="button" id="btn-finish-wa-order"
             class="w-full h-12 rounded-xl bg-primary text-primary-contrast font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
@@ -1098,13 +1149,11 @@ export function renderPaymentView(org, productId) {
           <a href="${order.whatsappUrl || '#'}" target="_blank" rel="noopener noreferrer" id="btn-open-wa-order"
             class="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition shadow-sm">
             <i data-lucide="message-circle" class="text-lg"></i>
-            <span>Kirim Pesanan ke WhatsApp Pengurus</span>
+            <span>Kirim Pesanan & Bukti Bayar via WhatsApp</span>
           </a>
-          <button type="button" id="btn-finish-wa-order"
-            class="w-full h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition">
-            <i data-lucide="receipt" class="text-base text-emerald-600"></i>
-            <span>Lampirkan Bukti / Selesaikan Pesanan</span>
-          </button>
+          <p class="text-center text-[11px] text-slate-400 leading-snug px-2">
+            Transfer dulu, lalu lampirkan foto bukti transfer di chat WhatsApp pengurus. Tidak perlu unggah di aplikasi.
+          </p>
         `)}
         <button type="button" id="btn-cancel-payment"
           class="w-full h-8 text-slate-400 hover:text-slate-600 font-medium text-[12px] flex items-center justify-center transition">
@@ -1174,11 +1223,12 @@ export function renderTransactionResultView(org, status, productId) {
   const order = _currentOrder;
   const pMode = order.mode || org.treasury?.payment_mode || (org.treasury?.payment_gateway_enabled ? 'gateway' : 'wa_biasa');
   const isGateway = pMode === 'gateway' || order.gatewayEnabled;
+  const isActuallyPaid = Boolean(order.isPaid && order.receiptNo);
   const shortName = org.meta?.shortName || org.meta?.name || 'Ormawa';
   const orgLogo = org.meta?.logo || 'ubhara-logo.png';
 
-  // Format 20 digit murni: jika belum ada dari backend, sediakan nomor representasi unik
-  const receiptNo = order.receiptNo || order.receipt_no || ('001' + dateDigits() + '99124');
+  const receiptNo = isActuallyPaid ? order.receiptNo : null;
+  const showPaidBadge = isGateway ? isActuallyPaid : false;
 
   return `
     <div class="flex flex-col w-full min-w-0 min-h-[75vh] items-center justify-center px-4 py-8 pb-8" id="tx-result-root">
@@ -1187,20 +1237,24 @@ export function renderTransactionResultView(org, status, productId) {
         <!-- STATUS HEADER -->
         <div class="flex flex-col items-center text-center">
           <div class="w-16 h-16 rounded-full flex items-center justify-center shadow-lg mb-3
-            ${isSuccess ? 'bg-emerald-500 shadow-emerald-500/20' : 'bg-red-500 shadow-red-500/20'} animate-in zoom-in-75 duration-300">
-            <i class="bi ${isSuccess ? 'bi-check-lg' : 'bi-x-lg'} text-white text-3xl"></i>
+            ${isSuccess && (!isGateway || isActuallyPaid) ? 'bg-emerald-500 shadow-emerald-500/20' : (isGateway && !isActuallyPaid ? 'bg-amber-500 shadow-amber-500/20' : 'bg-red-500 shadow-red-500/20')} animate-in zoom-in-75 duration-300">
+            <i class="bi ${isSuccess && (!isGateway || isActuallyPaid) ? 'bi-check-lg' : (isGateway && !isActuallyPaid ? 'bi-hourglass-split' : 'bi-x-lg')} text-white text-3xl"></i>
           </div>
-          <h1 class="text-[18px] sm:text-[20px] font-black text-slate-900">${isSuccess ? 'Pesanan Berhasil Dicatat!' : 'Transaksi Belum Berhasil'}</h1>
+          <h1 class="text-[18px] sm:text-[20px] font-black text-slate-900">
+            ${isGateway && !isActuallyPaid ? 'Menunggu Pembayaran QRIS' : (isSuccess ? 'Pesanan Berhasil Dicatat!' : 'Transaksi Belum Berhasil')}
+          </h1>
           <p class="text-[12px] text-slate-500 mt-1 max-w-xs leading-relaxed">
-            ${isSuccess
-              ? (isGateway
-                  ? `Pembayaran Anda terverifikasi lunas! Tim ${escapeHtml(shortName)} akan segera mempersiapkan barang pesanan Anda.`
-                  : `Bukti pesanan telah diterima! Pengurus ${escapeHtml(shortName)} segera memeriksa dan memvalidasi pembayaran Anda.`)
-              : 'Pembayaran belum dapat dikonfirmasi oleh sistem. Anda dapat mencoba kembali atau menghubungi admin.'}
+            ${isGateway && !isActuallyPaid
+              ? 'Pembayaran QRIS Anda belum terkonfirmasi lunas. Silakan selesaikan scan QRIS terlebih dahulu.'
+              : (isSuccess
+                  ? (isGateway
+                      ? `Pembayaran Anda terverifikasi lunas! Tim ${escapeHtml(shortName)} akan segera mempersiapkan barang pesanan Anda.`
+                      : `Bukti pesanan telah diterima! Pengurus ${escapeHtml(shortName)} segera memeriksa dan memvalidasi pembayaran Anda.`)
+                  : 'Pembayaran belum dapat dikonfirmasi oleh sistem. Anda dapat mencoba kembali atau menghubungi admin.')}
           </p>
         </div>
 
-        <!-- KWITANSI RESMI DIGITAL CARD (20 DIGIT MURNI) -->
+        <!-- KWITANSI RESMI DIGITAL CARD (HANYA JIKA SUDAH LUNAS / TERCATAT) -->
         ${isSuccess ? `
           <div id="kwitansi-result-card" class="w-full bg-white rounded-[22px] border-2 border-slate-200 p-4 sm:p-5 shadow-md flex flex-col gap-3.5 relative overflow-hidden bg-gradient-to-b from-white to-slate-50/60">
             
@@ -1210,7 +1264,7 @@ export function renderTransactionResultView(org, status, productId) {
                 <img src="${escapeHtml(orgLogo)}" alt="" class="size-10 object-contain rounded-lg" onerror="this.style.display='none'">
                 <div>
                   <h3 class="text-xs font-black text-slate-900 uppercase tracking-tight">${escapeHtml(shortName)}</h3>
-                  <p class="text-[10px] text-slate-500 font-bold">Kwitansi Resmi Merchandise</p>
+                  <p class="text-[10px] text-slate-500 font-bold">${receiptNo ? 'Kwitansi Resmi Merchandise' : 'Ringkasan Tagihan Pesanan'}</p>
                 </div>
               </div>
               <div class="text-right">
@@ -1219,13 +1273,15 @@ export function renderTransactionResultView(org, status, productId) {
               </div>
             </div>
 
-            <!-- HERO NOMOR KWITANSI 20 DIGIT MURNI -->
-            <div class="p-3 rounded-xl bg-slate-900 text-white flex flex-col items-center text-center gap-0.5 shadow-2xs">
-              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Nomor Kwitansi Resmi (Pure Numbers)</span>
-              <span class="text-sm sm:text-base font-mono font-black tracking-wider text-amber-300 select-all" id="result-receipt-no">
-                ${escapeHtml(receiptNo)}
-              </span>
-            </div>
+            ${receiptNo ? `
+              <!-- HERO NOMOR KWITANSI 20 DIGIT MURNI -->
+              <div class="p-3 rounded-xl bg-slate-900 text-white flex flex-col items-center text-center gap-0.5 shadow-2xs">
+                <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Nomor Kwitansi Resmi (Pure Numbers)</span>
+                <span class="text-sm sm:text-base font-mono font-black tracking-wider text-amber-300 select-all" id="result-receipt-no">
+                  ${escapeHtml(receiptNo)}
+                </span>
+              </div>
+            ` : ''}
 
             <!-- DATA TRANSAKSI -->
             <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
@@ -1239,9 +1295,9 @@ export function renderTransactionResultView(org, status, productId) {
               </div>
               <div class="col-span-2 pt-1 border-t border-slate-200/50">
                 <span class="text-[10px] text-slate-400 block">Status Pembayaran</span>
-                <span class="inline-flex items-center gap-1 font-bold ${isGateway ? 'text-emerald-700' : 'text-amber-700'}">
-                  <i class="bi ${isGateway ? 'bi-patch-check-fill' : 'bi-hourglass-split'}"></i>
-                  <span>${isGateway ? 'LUNAS (Verified via Gateway)' : 'Menunggu Konfirmasi Pengurus'}</span>
+                <span class="inline-flex items-center gap-1 font-bold ${showPaidBadge ? 'text-emerald-700' : 'text-amber-700'}">
+                  <i class="bi ${showPaidBadge ? 'bi-patch-check-fill' : 'bi-hourglass-split'}"></i>
+                  <span>${showPaidBadge ? 'LUNAS (QRIS Verified)' : (isGateway ? 'Menunggu Pembayaran QRIS' : 'Menunggu Konfirmasi Pengurus')}</span>
                 </span>
               </div>
             </div>
@@ -1346,11 +1402,22 @@ export function attachMarketListeners(org) {
 }
 
 function bindProductCardClicks() {
+  const grid = document.getElementById('market-product-grid');
+  if (grid) applyStagger(grid, '[data-product-card]', { delayStep: 35 });
+
   document.querySelectorAll('.product-link, [data-product-card]').forEach(card => {
+    if (card.dataset.sharedBound) return;
+    card.dataset.sharedBound = '1';
     card.addEventListener('click', (e) => {
+      e.preventDefault();
       const id = card.dataset.id || card.getAttribute('href')?.replace('#/market/', '');
       if (id) {
-        window.location.hash = `#/market/${id}`;
+        const coverEl = card.querySelector(`[data-shared-cover="product-cover-${id}"]`);
+        const titleEl = card.querySelector(`[data-shared-title="product-title-${id}"]`);
+        navigateWithSharedElement(`#/market/${id}`, [
+          { el: coverEl, name: `product-cover-${id}` },
+          { el: titleEl, name: `product-title-${id}` }
+        ]);
       }
     });
   });
@@ -1593,10 +1660,34 @@ export function attachCheckoutListeners(org, productId) {
           phone,
           address,
           notes,
-          productId: isDirectBuy ? productId : null
+          productId: isDirectBuy ? productId : null,
+          qris: null,
+          isPaid: false,
+          receiptNo: null
         };
-        setActiveOrderSession(_currentOrder);
 
+        // Jika mode QRIS Payment Gateway aktif, langsung buat QRIS di Core API sebelum pindah halaman
+        if (isGateway || data.mode === 'gateway') {
+          try {
+            const qrisRes = await fetch('api/index.php?action=payment-gateway-qris', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                type: 'order',
+                order_id: Number(data.order_id || 0),
+                order_code: data.order_code || '',
+                phone
+              })
+            });
+            const qrisData = await qrisRes.json();
+            if (qrisRes.ok && qrisData?.success) {
+              _currentOrder.qris = qrisData;
+            }
+          } catch (_) {}
+        }
+
+        setActiveOrderSession(_currentOrder);
         window.location.hash = isDirectBuy ? `#/market/${productId}/pembayaran` : `#/market/pembayaran`;
       } else {
         showToast(data?.message || 'Gagal menyimpan pesanan', 'error');
@@ -1635,83 +1726,166 @@ export function attachPaymentListeners(org, productId) {
     }
   });
 
-  // Mode Gateway: Klik Bayar
-  document.getElementById('btn-confirm-gateway')?.addEventListener('click', async () => {
-    const btn = document.getElementById('btn-confirm-gateway');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin"></i> <span>Memproses Pembayaran...</span>`;
+  // Mode QRIS Kustom: Muat QRIS jika belum ada & jalankan auto-polling status pembayaran
+  let _qrisPollTimer = null;
+  let _qrisCountdownTimer = null;
+
+  const stopQrisTimers = () => {
+    if (_qrisPollTimer) { clearInterval(_qrisPollTimer); _qrisPollTimer = null; }
+    if (_qrisCountdownTimer) { clearInterval(_qrisCountdownTimer); _qrisCountdownTimer = null; }
+  };
+
+  const renderQrisIntoDom = async (qrisData) => {
+    const wrap = document.getElementById('qris-image-wrapper');
+    const errBox = document.getElementById('qris-error-box');
+    const cdEl = document.getElementById('qris-countdown');
+    if (errBox) errBox.classList.add('hidden');
+
+    if (wrap && (qrisData?.qr_string || qrisData?.qr_url)) {
+      await renderQrisSvg(wrap, qrisData.qr_string, qrisData.qr_url);
     }
 
+    if (cdEl && qrisData?.expiry_time) {
+      const targetTs = new Date(qrisData.expiry_time.replace(' ', 'T') + '+07:00').getTime();
+      const tick = () => {
+        const diff = Math.max(0, Math.floor((targetTs - Date.now()) / 1000));
+        if (diff <= 0) {
+          cdEl.textContent = 'Kedaluwarsa';
+          clearInterval(_qrisCountdownTimer);
+          return;
+        }
+        const mm = String(Math.floor(diff / 60)).padStart(2, '0');
+        const ss = String(diff % 60).padStart(2, '0');
+        cdEl.textContent = `Berlaku ${mm}:${ss}`;
+      };
+      clearInterval(_qrisCountdownTimer);
+      tick();
+      _qrisCountdownTimer = setInterval(tick, 1000);
+    }
+  };
+
+  const requestFreshQris = async (forceNew = false) => {
+    const wrap = document.getElementById('qris-image-wrapper');
+    const errBox = document.getElementById('qris-error-box');
+    if (wrap) {
+      wrap.innerHTML = `<div class="flex flex-col items-center gap-2 text-slate-400"><i data-lucide="loader-2" class="w-7 h-7 animate-spin text-primary"></i><span class="text-[11px] font-semibold">Membuat QRIS...</span></div>`;
+    }
     try {
-      // 1. Coba request token / sesi gateway via GatewayDriver
-      const tokenRes = await fetch('api/index.php?action=payment-gateway-token', {
+      const res = await fetch('api/index.php?action=payment-gateway-qris', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          type: 'order',
           order_id: Number(_currentOrder.orderId || 0),
           order_code: _currentOrder.orderCode || '',
-          phone: _currentOrder.phone || ''
+          phone: _currentOrder.phone || '',
+          force_new: forceNew
         })
       });
-      const tokenData = await tokenRes.json();
-
-      if (tokenData?.snap_token && window.snap && typeof window.snap.pay === 'function') {
-        window.snap.pay(tokenData.snap_token, {
-          onSuccess: async () => {
-            _currentOrder.receiptNo = tokenData.receipt_no;
-            setActiveOrderSession(_currentOrder);
-            showToast('Pembayaran berhasil diverifikasi otomatis!', 'success');
-            window.location.hash = `#/market/sukses`;
-          },
-          onPending: () => {
-            showToast('Menunggu konfirmasi pembayaran', 'info');
-            window.location.hash = `#/market/sukses`;
-          },
-          onError: () => {
-            showToast('Pembayaran gagal diproses', 'error');
-          },
-          onClose: () => {
-            showToast('Popup pembayaran ditutup', 'info');
-          }
-        });
-        return;
-      } else if (tokenData?.redirect_url || tokenData?.invoice_url) {
-        window.open(tokenData.redirect_url || tokenData.invoice_url, '_blank');
-        showToast('Halaman checkout dibuka, selesaikan pembayaran', 'info');
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        const err = new Error(data?.message || 'Gagal memuat pembayaran gateway');
+        err.fallbackSnap = Boolean(data?.fallback_snap);
+        err.provider = data?.provider || '';
+        throw err;
+      }
+      if (data.already_paid) {
+        _currentOrder.isPaid = true;
+        _currentOrder.receiptNo = data.receipt_no;
+        setActiveOrderSession(_currentOrder);
+        stopQrisTimers();
         window.location.hash = `#/market/sukses`;
         return;
       }
+      _currentOrder.qris = data;
+      setActiveOrderSession(_currentOrder);
+      renderQrisIntoDom(data);
+    } catch (err) {
+      if (wrap) {
+        wrap.innerHTML = `<div class="flex flex-col items-center gap-1.5 text-rose-500 px-3 text-center"><i data-lucide="alert-circle" class="w-7 h-7"></i><span class="text-[11px] font-bold">QRIS Gagal Dimuat</span></div>`;
+      }
+      if (errBox) {
+        if (err.fallbackSnap) {
+          const gwLabel = err.provider === 'doku' ? 'DOKU Checkout' : 'Midtrans Snap';
+          errBox.innerHTML = `
+            <div class="flex flex-col items-center gap-2">
+              <span>${escapeHtml(err.message || `Silakan lanjutkan pembayaran via ${gwLabel}.`)}</span>
+              <button type="button" id="btn-market-fallback-snap" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-xs transition active:scale-95">
+                Bayar via ${gwLabel}
+              </button>
+            </div>
+          `;
+          document.getElementById('btn-market-fallback-snap')?.addEventListener('click', async () => {
+            const snapBtn = document.getElementById('btn-market-fallback-snap');
+            if (snapBtn) { snapBtn.disabled = true; snapBtn.textContent = `Membuka ${gwLabel}...`; }
+            try {
+              await openMidtransSnapFallback({
+                type: 'order',
+                orderId: _currentOrder.orderId,
+                orderCode: _currentOrder.orderCode,
+                phone: _currentOrder.phone || '',
+                onSettled: () => checkQrisPaymentStatus(true),
+                onPending: () => checkQrisPaymentStatus(false),
+                onError: (e) => showToast(e?.message || `Pembayaran ${gwLabel} gagal`, 'error')
+              });
+            } catch (snapErr) {
+              showToast(snapErr?.message || `Gagal membuka ${gwLabel}`, 'error');
+            } finally {
+              if (snapBtn) { snapBtn.disabled = false; snapBtn.textContent = `Bayar via ${gwLabel}`; }
+            }
+          });
+        } else {
+          errBox.textContent = err.message || 'Gagal memuat QRIS';
+        }
+        errBox.classList.remove('hidden');
+      }
+    }
+  };
 
-      // 2. Fallback Sandbox / Mock Pay jika kredensial live belum dikonfigurasi
-      const res = await fetch('api/index.php?action=payment-gateway-mock-pay', {
+  const checkQrisPaymentStatus = async (manual = false) => {
+    if (!document.getElementById('payment-view-root')) {
+      stopQrisTimers();
+      return;
+    }
+    if (!_currentOrder.orderCode) return;
+    try {
+      const res = await fetch('api/index.php?action=payment-gateway-check-status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'order',
-          id: Number(_currentOrder.orderId || 0),
-          amount: Number(_currentOrder.total || 0)
+          order_code: _currentOrder.orderCode,
+          midtrans_order_id: _currentOrder.qris?.midtrans_order_id || _currentOrder.orderCode
         })
       });
       const data = await res.json();
-      if (data?.success) {
+      if (data?.settled) {
+        stopQrisTimers();
+        _currentOrder.isPaid = true;
         _currentOrder.receiptNo = data.receipt_no;
         setActiveOrderSession(_currentOrder);
-        showToast('Pembayaran berhasil diverifikasi otomatis!', 'success');
+        showToast(data.message || 'Pembayaran QRIS berhasil! Pesanan lunas.', 'success');
         window.location.hash = `#/market/sukses`;
-      } else {
-        showToast(data?.message || 'Gagal memproses pembayaran gateway', 'error');
+      } else if (manual) {
+        showToast(data?.message || 'Pembayaran QRIS belum terdeteksi lunas', 'info');
       }
-    } catch (e) {
-      showToast('Terjadi kesalahan koneksi gateway', 'error');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="shield-check" class="text-lg"></i> <span>Bayar via Payment Gateway</span>`;
-      }
+    } catch (_) {
+      if (manual) showToast('Gagal memeriksa status pembayaran', 'error');
     }
-  });
+  };
+
+  if (document.getElementById('qris-image-wrapper')) {
+    if (_currentOrder.qris?.qr_string || _currentOrder.qris?.qr_url) {
+      renderQrisIntoDom(_currentOrder.qris);
+    } else {
+      requestFreshQris(false);
+    }
+    _qrisPollTimer = setInterval(() => checkQrisPaymentStatus(false), 4000);
+  }
+
+  document.getElementById('btn-check-qris-status')?.addEventListener('click', () => checkQrisPaymentStatus(true));
+  document.getElementById('btn-reload-qris')?.addEventListener('click', () => requestFreshQris(true));
 
   // Mode WA: Lampirkan Bukti / Selesaikan Pesanan
   const modalProof = document.getElementById('modal-upload-proof');

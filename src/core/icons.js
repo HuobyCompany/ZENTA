@@ -30,6 +30,21 @@ let _iconObserver = null;
 let _debounceTimer = null;
 
 /**
+ * True hanya jika node benar-benar memuat ikon yang BELUM dirender.
+ * - Node yang sudah dilepas dari DOM (mis. <i data-lucide> yang baru saja
+ *   digantikan jadi <svg> oleh createIcons) diabaikan.
+ * - <svg data-lucide> adalah hasil konversi lucide itu sendiri; tanpa filter
+ *   ini observer akan terpicu oleh outputnya sendiri dan memicu
+ *   createIcons() berulang tanpa henti (antrean mutasi -> render -> mutasi).
+ */
+function isPendingIconNode(node) {
+  if (node.nodeType !== 1 || node.isConnected === false) return false;
+  if (node.tagName === 'SVG') return false;
+  if (node.hasAttribute?.('data-lucide')) return true;
+  return !!node.querySelector?.('[data-lucide]:not(svg)');
+}
+
+/**
  * Automatically observe DOM mutations and refresh Lucide icons.
  * Whenever any view, modal, bottom-sheet, tab, or async fetch updates innerHTML,
  * any new [data-lucide] elements will automatically and instantly be rendered into SVGs!
@@ -43,11 +58,9 @@ export function initIconObserver() {
     for (const m of mutations) {
       if (m.addedNodes && m.addedNodes.length > 0) {
         for (const node of m.addedNodes) {
-          if (node.nodeType === 1) { // ELEMENT_NODE
-            if (node.hasAttribute?.('data-lucide') || node.querySelector?.('[data-lucide]')) {
-              hasIcons = true;
-              break;
-            }
+          if (isPendingIconNode(node)) {
+            hasIcons = true;
+            break;
           }
         }
       }

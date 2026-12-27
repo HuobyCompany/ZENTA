@@ -3,9 +3,10 @@
  * Manajemen Program Kerja & Acara Organisasi
  * Dilengkapi pembagian Proker vs Kegiatan, pengelolaan kepanitiaan, dan soft-delete aman
  */
-import { escapeHtml, resolvePhotoUrl } from '../../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
-import { showConfirmModal } from '../../components/confirm-modal.js';
+import { showConfirmModal, showPromptModal } from '../../components/confirm-modal.js';
+import { renderListSkeleton } from '../../components/skeleton.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { attachAdminDrawerListeners } from '../../components/admin-shell.js';
 import { refreshIcons } from '../../core/icons.js';
@@ -23,11 +24,12 @@ export function renderAdminKegiatanView(org) {
         
         <!-- TOP CONTROLS & FILTER -->
         <div class="bg-white rounded-2xl p-3.5 border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">
-          <!-- BARIS 1: FILTER TABS (Semua | Program Kerja | Kegiatan) -->
-          <div class="grid grid-cols-3 gap-2 w-full">
+          <!-- BARIS 1: FILTER TABS (Semua | Program Kerja | Kegiatan | Internal) -->
+          <div class="grid grid-cols-4 gap-2 w-full">
             <button type="button" class="btn-filter-category py-2 px-1 rounded-xl text-xs font-bold bg-primary text-white text-center transition shadow-2xs" data-filter="all">Semua</button>
             <button type="button" class="btn-filter-category py-2 px-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 text-center transition" data-filter="proker">Program Kerja</button>
             <button type="button" class="btn-filter-category py-2 px-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 text-center transition" data-filter="kegiatan">Kegiatan</button>
+            <button type="button" class="btn-filter-category py-2 px-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 text-center transition" data-filter="internal">Internal</button>
           </div>
 
           <!-- BARIS 2: SEARCH BAR & EXPORT KEUANGAN EVENT -->
@@ -37,7 +39,12 @@ export function renderAdminKegiatanView(org) {
               <input type="text" id="input-search-events" placeholder="Cari kegiatan atau program kerja..."
                 class="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E6E9F2] text-xs bg-slate-50 focus:bg-white focus:border-primary focus:outline-none transition">
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+              <a href="#/admin/kegiatan/pendaftaran"
+                class="h-10 px-3 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 font-bold text-xs flex items-center gap-1.5 transition active:scale-95">
+                <i data-lucide="ticket" class="w-4 h-4"></i>
+                <span>Dashboard Pembayaran</span>
+              </a>
               <button type="button" id="btn-export-events-xlsx"
                 class="h-10 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition active:scale-95">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
@@ -54,10 +61,7 @@ export function renderAdminKegiatanView(org) {
 
         <!-- EVENTS LIST CONTAINER -->
         <div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4" id="admin-events-container">
-          <div class="lg:col-span-2 p-8 text-center text-slate-400 bg-white rounded-2xl border border-[#E6E9F2]">
-            <i data-lucide="loader-2" class="animate-spin text-2xl mx-auto mb-2 text-primary"></i>
-            <p class="text-xs font-medium">Memuat daftar kegiatan...</p>
-          </div>
+          <div class="lg:col-span-2">${renderListSkeleton(4)}</div>
         </div>
 
       </div>
@@ -176,6 +180,7 @@ function renderEventsListCards(events) {
   return events.map(ev => {
     const isPaid = ev.price > 0;
     const isProker = ev.category_type === 'proker';
+    const isInternal = ev.category_type === 'internal';
     const sponsors = ev.sponsor_logos || [];
     const dateFormatted = ev.date ? new Date(ev.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
     const timeFormatted = (ev.start_time || '').slice(0, 5)
@@ -189,10 +194,10 @@ function renderEventsListCards(events) {
         <div class="flex items-center justify-between gap-2 border-b border-[#E6E9F2] pb-2.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border ${
-              isProker ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-sky-50 text-sky-700 border-sky-200'
+              isProker ? 'bg-purple-50 text-purple-700 border-purple-200' : (isInternal ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-sky-50 text-sky-700 border-sky-200')
             }">
-              <i class="bi ${isProker ? 'bi-diagram-3-fill' : 'bi-calendar-event'}"></i>
-              ${isProker ? 'Program Kerja' : 'Kegiatan Biasa'}
+              <i class="bi ${isProker ? 'bi-diagram-3-fill' : (isInternal ? 'bi-calendar-event' : 'bi-calendar-event')}"></i>
+              ${isProker ? 'Program Kerja' : (isInternal ? 'Kegiatan Internal' : 'Kegiatan')}
             </span>
 
             ${sponsors.length > 0 ? sponsors.map(s => `
@@ -203,9 +208,11 @@ function renderEventsListCards(events) {
             `).join('') : ''}
           </div>
 
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isPaid ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">
-            ${isPaid ? 'Rp\u00a0' + Number(ev.price).toLocaleString('id-ID') : 'Gratis'}
-          </span>
+          ${!isInternal ? `
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isPaid ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">
+              ${isPaid ? 'Rp\u00a0' + Number(ev.price).toLocaleString('id-ID') : 'Gratis'}
+            </span>
+          ` : ''}
         </div>
 
         <div>
@@ -246,19 +253,21 @@ function renderEventsListCards(events) {
               <span>Edit</span>
             </a>
 
-            <button type="button" class="btn-manage-participants h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/60 font-bold text-xs flex items-center gap-1.5 transition"
-              data-event-id="${ev.id}" data-event-title="${escapeHtml(ev.title)}">
-              <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
-              <span>Peserta (${Number(ev.registered_count || 0)})</span>
-              ${Number(ev.pending_verification_count || 0) > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black">${ev.pending_verification_count}</span>` : ''}
-            </button>
-
             ${isProker ? `
               <a href="#/admin/kegiatan/kepanitiaan/${ev.id}" class="h-9 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs flex items-center gap-1.5 transition shadow-2xs border border-purple-200/50" title="Kelola Struktur Kepanitiaan">
                 <i data-lucide="users" class="w-3.5 h-3.5"></i>
                 <span>Struktur Panitia</span>
               </a>
             ` : ''}
+
+            ${isInternal ? '' : `
+              <button type="button" class="btn-manage-participants h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/60 font-bold text-xs flex items-center gap-1.5 transition"
+                data-event-id="${ev.id}" data-event-title="${escapeHtml(ev.title)}">
+                <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+                <span>Peserta (${Number(ev.registered_count || 0)})</span>
+                ${Number(ev.pending_verification_count || 0) > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black">${ev.pending_verification_count}</span>` : ''}
+              </button>
+            `}
 
             <a href="#/admin/kegiatan/presensi/${ev.id}" class="btn-event-attendance h-9 px-4 rounded-xl bg-primary text-white hover:bg-primary-hover font-bold text-xs flex items-center gap-1.5 transition shadow-2xs">
               <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
@@ -473,7 +482,7 @@ export function attachAdminKegiatanListeners(org) {
                 <div class="flex items-center justify-between gap-2 flex-wrap pt-1.5 border-t border-slate-100">
                   <div class="flex items-center gap-2 text-[11px]">
                     ${pt.proof_path && pt.proof_path !== 'GATEWAY_VERIFIED' ? `
-                      <a href="${escapeHtml(resolvePhotoUrl(pt.proof_path))}" target="_blank" class="text-primary font-bold underline">Lihat Bukti Bayar</a>
+                      <a href="${escapeHtml(secureFileUrl(pt.proof_path))}" target="_blank" class="text-primary font-bold underline">Lihat Bukti Bayar</a>
                     ` : ''}
                     ${pt.checked_in_at ? `<span class="text-indigo-700 font-bold">✓ Hadir (${escapeHtml(pt.checked_in_at)})</span>` : ''}
                   </div>
@@ -496,8 +505,20 @@ export function attachAdminKegiatanListeners(org) {
               const decision = btn.dataset.decision;
               let reason = '';
               if (decision === 'reject') {
-                reason = window.prompt('Alasan penolakan:', 'Bukti pembayaran tidak valid') || '';
-                if (!reason) return;
+                const inputReason = await showPromptModal({
+                  title: 'Tolak Pendaftaran / Pembayaran',
+                  message: 'Masukkan alasan penolakan untuk peserta ini.',
+                  inputLabel: 'Alasan Penolakan',
+                  inputPlaceholder: 'Bukti pembayaran tidak valid',
+                  defaultValue: 'Bukti pembayaran tidak valid',
+                  required: true,
+                  requiredMessage: 'Alasan penolakan wajib diisi',
+                  confirmText: 'Tolak',
+                  cancelText: 'Batal',
+                  variant: 'danger'
+                });
+                if (inputReason === null) return;
+                reason = inputReason;
               }
               try {
                 const vr = await adminAuth.fetchApi('api/index.php?action=admin-verify-event-payment', {

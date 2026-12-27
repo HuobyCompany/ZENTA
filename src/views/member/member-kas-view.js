@@ -3,7 +3,7 @@
  * Mengambil data tagihan dinamis (Iuran Kas, Denda, Pembelian Wajib, dll) langsung dari database
  */
 import { auth } from '../../core/auth-store.js';
-import { escapeHtml, copyText } from '../../core/utils.js';
+import { escapeHtml, copyText, waPhoneNumber, secureFileUrl } from '../../core/utils.js';
 import { bottomSheet } from '../../components/bottom-sheet.js';
 import { showToast } from '../../components/toast.js';
 
@@ -104,7 +104,7 @@ async function loadBillingData() {
             ? 'Pembayaran instan via Virtual Account atau QRIS langsung terkonfirmasi seketika oleh payment gateway.'
             : (paymentMode === 'wa_business'
               ? 'Konfirmasi pembayaran didukung notifikasi otomatis WhatsApp Business resmi organisasi.'
-              : 'Transfer ke rekening resmi organisasi, lalu unggah bukti transfer di bawah atau konfirmasi ke bendahara.')}
+              : 'Transfer ke rekening resmi organisasi, lalu kirim foto bukti transfer langsung ke chat WhatsApp bendahara di bawah.')}
         </div>
       </div>
 
@@ -223,6 +223,7 @@ function bindActionButtons() {
   const treasury = _cachedBillingData?.treasury || {};
   const paymentMode = treasury?.payment_mode || (Number(treasury?.payment_gateway_enabled) === 1 ? 'gateway' : 'wa_manual');
   const isGateway = paymentMode === 'gateway';
+  const isWaBiz = paymentMode === 'wa_business';
 
   // 1. TOMBOL BAYAR / KONFIRMASI PEMBAYARAN
   document.querySelectorAll('.btn-pay-dues').forEach(btn => {
@@ -234,11 +235,11 @@ function bindActionButtons() {
       const isPending = btn.dataset.pending === 'true';
 
       if (isPending) {
-        const proofUrl = btn.dataset.proof || '';
+        const proofUrl = secureFileUrl(btn.dataset.proof || '');
         const paidAt = btn.dataset.paidAt || '-';
         const paymentNotes = btn.dataset.notes || '';
         const paymentMethod = btn.dataset.method || 'Transfer Bank / QRIS';
-        const waNum = (treasury.whatsapp_admin || '6281234567890').replace(/^0/, '62').replace(/[^0-9]/g, '');
+        const waNum = waPhoneNumber(treasury.whatsapp_admin || '6281234567890');
         const memberName = member?.name || member?.full_name || 'Anggota';
         const memberNim = member?.nim || '';
         const waText = `Halo Pengurus Ormawa,\nSaya ${memberName} (${memberNim}) ingin menindaklanjuti konfirmasi pembayaran tagihan #${dbId} (${title}) sebesar Rp ${amount.toLocaleString('id-ID')}.`;
@@ -352,7 +353,7 @@ function bindActionButtons() {
 
       } else {
         // MODE 2 & 3: TRANSFER MANUAL DENGAN UPLOAD BUKTI STRUK ATAU KONFIRMASI WHATSAPP
-        const waNum = (treasury.whatsapp_admin || '6281234567890').replace(/^0/, '62').replace(/[^0-9]/g, '');
+        const waNum = waPhoneNumber(treasury.whatsapp_admin || '6281234567890');
         const memberName = member?.name || member?.full_name || 'Anggota';
         const memberNim = member?.nim || '';
 
@@ -363,7 +364,7 @@ function bindActionButtons() {
           `- Rincian: ${title}\n` +
           `- Anggota: ${memberName} (${memberNim})\n` +
           `- Total: Rp ${amount.toLocaleString('id-ID')}\n\n` +
-          `Mohon dicek dan divalidasi. Terima kasih!`;
+          `Berikut saya lampirkan foto bukti transfer. Mohon dicek dan divalidasi. Terima kasih!`;
 
         const waLink = `https://wa.me/${waNum}?text=${encodeURIComponent(waText)}`;
 
@@ -398,7 +399,8 @@ function bindActionButtons() {
                 </div>
               ` : ''}
 
-              <!-- FORM UNGGAH BUKTI TRANSFER -->
+              ${isWaBiz ? `
+              <!-- FORM UNGGAH BUKTI TRANSFER (khusus mode WA Business) -->
               <div class="p-4 rounded-2xl bg-white border border-[#E6E9F2] shadow-2xs flex flex-col gap-3">
                 <span class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
                   <i data-lucide="upload-cloud" class="text-primary"></i> ${isPending ? 'Kirim Ulang Bukti Transfer' : 'Unggah Bukti Struk Transfer'}
@@ -422,13 +424,24 @@ function bindActionButtons() {
                   <span>Kirim Konfirmasi Pembayaran</span>
                 </button>
               </div>
+              ` : `
+              <!-- ALOH WA BIASA: bukti bayar dikirim langsung ke chat pengurus -->
+              <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col gap-2">
+                <span class="font-bold text-xs text-emerald-900 flex items-center gap-1.5">
+                  <i data-lucide="message-circle" class="text-emerald-600"></i> Konfirmasi via WhatsApp
+                </span>
+                <p class="text-[11px] text-emerald-800 leading-relaxed">
+                  Setelah transfer, tekan tombol WhatsApp di bawah lalu <strong>lampirkan foto bukti transfer</strong> di chat tersebut. Tidak perlu mengunggah apa pun di aplikasi ini.
+                </p>
+              </div>
+              `}
 
               <!-- PILIHAN CHAT BENDOHARA WA -->
               <div class="pt-1">
                 <a href="${waLink}" target="_blank" rel="noopener noreferrer"
-                  class="w-full h-11 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition border border-emerald-200">
-                  <i data-lucide="message-circle" class="text-emerald-600 text-base"></i>
-                  <span>Hubungi Bendahara via WhatsApp</span>
+                  class="w-full h-11 rounded-xl ${isWaBiz ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'} font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+                  <i data-lucide="message-circle" class="text-base"></i>
+                  <span>${isPending ? 'Tanya Status ke Bendahara' : 'Kirim Bukti Bayar via WhatsApp'}</span>
                 </a>
               </div>
             </div>
@@ -569,7 +582,7 @@ function bindActionButtons() {
                 <span class="text-slate-500 flex items-center gap-1.5">
                   <i data-lucide="image" class="text-slate-400"></i> Bukti Transfer Tersimpan
                 </span>
-                <a href="${proof}" target="_blank" class="font-bold text-primary hover:underline flex items-center gap-1">
+                <a href="${escapeHtml(secureFileUrl(proof))}" target="_blank" class="font-bold text-primary hover:underline flex items-center gap-1">
                   Buka Gambar <i data-lucide="external-link" class="text-[10px]"></i>
                 </a>
               </div>

@@ -334,7 +334,7 @@ function renderCtaJoinSection(org) {
    7. FOOTER
    ========================================================================== */
 function renderFooterSection(org) {
-  const name = org.meta?.name || 'Organisasi Mahasiswa';
+  const name = org.meta?.name || (org?.labels?.education_level === 'school' ? 'Organisasi Siswa' : 'Organisasi Mahasiswa');
   const year = new Date().getFullYear();
 
   return `

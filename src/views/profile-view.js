@@ -8,7 +8,7 @@
  *   - Nilai-Nilai Utama (Values) jika tersedia
  *   - Media Sosial & Kontak Resmi Organisasi
  */
-import { escapeHtml, getInitials } from '../core/utils.js';
+import { escapeHtml, getInitials, waPhoneNumber } from '../core/utils.js';
 
 function getSocialUrl(platform, rawVal) {
   if (!rawVal) return '#';
@@ -435,7 +435,7 @@ export function renderProfileView(org) {
                 </a>
               ` : ''}
               ${contact.whatsapp ? `
-                <a href="https://wa.me/${escapeHtml(String(contact.whatsapp).replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener noreferrer"
+                <a href="https://wa.me/${escapeHtml(waPhoneNumber(contact.whatsapp))}" target="_blank" rel="noopener noreferrer"
                    class="flex items-center gap-3 text-slate-600 hover:text-emerald-600 transition-colors text-[12.5px] p-1">
                   <i data-lucide="message-circle" class="text-emerald-500 text-sm"></i>
                   <span class="truncate font-medium">WhatsApp: ${escapeHtml(contact.whatsapp)}</span>

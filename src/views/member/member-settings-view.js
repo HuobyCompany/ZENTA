@@ -9,6 +9,7 @@
 import { auth } from '../../core/auth-store.js';
 import { bottomSheet } from '../../components/bottom-sheet.js';
 import { showToast } from '../../components/toast.js';
+import { store } from '../../core/data-store.js';
 
 export function renderMemberSettingsView(org) {
   const member = auth.getMember();
@@ -187,7 +188,7 @@ export function attachMemberSettingsListeners() {
       content: `
         <div class="flex flex-col gap-3 py-2 text-[13px] text-slate-600 leading-relaxed">
           <p>Seluruh data pribadi anggota dienkripsi dan hanya digunakan untuk keperluan internal organisasi, presensi acara, dan pencatatan iuran kas resmi.</p>
-          <p>Organisasi tidak pernah membagikan nomor kontak, NIM, atau data pribadi anggota kepada pihak ketiga tanpa persetujuan.</p>
+          <p>Organisasi tidak pernah membagikan nomor kontak, ${store.getAcademicLabels().student_id_label}, atau data pribadi anggota kepada pihak ketiga tanpa persetujuan.</p>
         </div>
       `
     });

@@ -11,6 +11,7 @@ import { refreshIcons } from '../../core/icons.js';
 import { bottomSheet } from '../../components/bottom-sheet.js';
 import { isNfcSupported, startNfcListener, stopNfcListener, playSuccessChime, playErrorBuzz, triggerHaptic, normalizeRfidTag } from '../../core/nfc-engine.js';
 import { renderCustomDropdown, initCustomDropdowns, updateCustomDropdownOptions } from '../../core/dropdown.js';
+import { getAcademicLabels, DEFAULT_UNIVERSITY_FACULTIES } from '../../core/education-presets.js';
 
 let _editingMemberId = null;
 
@@ -19,15 +20,11 @@ export function renderAdminAnggotaFormView(org, { id = null } = {}) {
   const isEdit = !!_editingMemberId;
   const title = isEdit ? 'Edit Data Anggota' : 'Tambah Anggota Baru';
 
-  const facultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors || {
-    "Fakultas Hukum": ["Ilmu Hukum"],
-    "Fakultas Ekonomi dan Bisnis": ["Akuntansi", "Manajemen"],
-    "Fakultas Teknik": ["Teknik Industri", "Teknik Kimia", "Teknik Lingkungan", "Teknik Perminyakan"],
-    "Fakultas Ilmu Komputer": ["Informatika"],
-    "Fakultas Ilmu Komunikasi": ["Ilmu Komunikasi"],
-    "Fakultas Psikologi": ["Psikologi"],
-    "Fakultas Ilmu Pendidikan": ["Pendidikan Guru Sekolah Dasar", "Pendidikan Kepelatihan Olahraga"]
-  };
+  const acad = getAcademicLabels(org);
+  const rawFacultyMajors = org?.meta?.faculty_majors || org?.labels?.faculty_majors;
+  const facultyMajors = (rawFacultyMajors && typeof rawFacultyMajors === 'object' && Object.keys(rawFacultyMajors).length > 0)
+    ? rawFacultyMajors
+    : (acad.isSchool ? {} : DEFAULT_UNIVERSITY_FACULTIES);
   const faculties = Object.keys(facultyMajors);
   const allProdis = Object.values(facultyMajors).flat();
 
@@ -74,11 +71,11 @@ export function renderAdminAnggotaFormView(org, { id = null } = {}) {
                 class="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-primary transition">
             </div>
 
-            <!-- NIM & JABATAN -->
+            <!-- NIM / NIS & JABATAN -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-nim">NIM / NPM</label>
-                <input type="text" id="form-mem-nim" placeholder="Contoh: 2201010045"
+                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-nim">${escapeHtml(acad.student_id_label)}</label>
+                <input type="text" id="form-mem-nim" placeholder="Contoh: ${escapeHtml(acad.student_id_placeholder)}"
                   class="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-primary transition">
               </div>
 
@@ -100,27 +97,27 @@ export function renderAdminAnggotaFormView(org, { id = null } = {}) {
               </div>
             </div>
 
-            <!-- FAKULTAS & JURUSAN -->
+            <!-- FAKULTAS/JURUSAN & PRODI/KELAS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-faculty">Fakultas</label>
+                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-faculty">${escapeHtml(acad.faculty_label)}</label>
                 ${renderCustomDropdown({
                   id: 'form-mem-faculty',
                   name: 'faculty',
                   value: '',
-                  placeholder: 'Pilih Fakultas...',
+                  placeholder: `Pilih ${acad.faculty_label}...`,
                   options: faculties,
                   icon: 'building-2'
                 })}
               </div>
 
               <div>
-                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-major">Program Studi / Jurusan</label>
+                <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-major">${escapeHtml(acad.major_label)}</label>
                 ${renderCustomDropdown({
                   id: 'form-mem-major',
                   name: 'major',
                   value: '',
-                  placeholder: 'Pilih Program Studi...',
+                  placeholder: `Pilih ${acad.major_label}...`,
                   options: allProdis,
                   icon: 'graduation-cap'
                 })}
@@ -141,7 +138,7 @@ export function renderAdminAnggotaFormView(org, { id = null } = {}) {
 
               <div>
                 <label class="text-[11px] font-bold text-slate-600 block mb-1" for="form-mem-email">Email (Opsional)</label>
-                <input type="email" id="form-mem-email" placeholder="Contoh: anggota@kampus.ac.id"
+                <input type="email" id="form-mem-email" placeholder="Contoh: ${escapeHtml(acad.email_placeholder)}"
                   class="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-primary transition">
               </div>
             </div>

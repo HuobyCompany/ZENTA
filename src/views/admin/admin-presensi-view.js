@@ -10,6 +10,7 @@ import { router } from '../../core/router.js';
 import { refreshIcons } from '../../core/icons.js';
 import { ensureFaceApiScript, loadFaceModels, detectFaceInVideo, findBestMatch, registerActiveStream, unregisterActiveStream } from '../../core/face-engine.js';
 import { isNfcSupported, startNfcListener, stopNfcListener, playSuccessChime, playErrorBuzz, triggerHaptic, normalizeRfidTag } from '../../core/nfc-engine.js';
+import { store } from '../../core/data-store.js';
 
 let _activeAttendanceEvent = null;
 let _attendanceData = null;
@@ -59,7 +60,7 @@ export function renderAdminPresensiView(org, { id }) {
               </a>
               <span id="presensi-category-badge" class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-100 flex items-center gap-1">
                 <i data-lucide="calendar-days"></i>
-                <span id="label-event-category">Kegiatan Biasa</span>
+                <span id="label-event-category">Kegiatan</span>
               </span>
             </div>
 
@@ -136,7 +137,7 @@ export function renderAdminPresensiView(org, { id }) {
             <div class="min-w-0">
               <span class="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider block">Kategori Acara</span>
               <div class="text-xs sm:text-sm font-black text-slate-900 leading-tight mt-0.5 truncate" id="att-category-label">
-                Kegiatan Biasa
+                Kegiatan
               </div>
             </div>
           </div>
@@ -258,7 +259,7 @@ export function renderAdminPresensiView(org, { id }) {
             <!-- FULL WIDTH SEARCH INPUT -->
             <div class="relative w-full">
               <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-              <input type="text" id="input-search-attendee" placeholder="Cari nama, NIM, divisi, atau fakultas..."
+              <input type="text" id="input-search-attendee" placeholder="Cari nama, ${escapeHtml(store.getAcademicLabels().student_id_label)}, ${escapeHtml(store.getAcademicLabels().division.toLowerCase())}, atau ${escapeHtml(store.getAcademicLabels().faculty_label.toLowerCase())}..."
                 class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:border-primary focus:outline-none transition shadow-2xs">
             </div>
 
@@ -510,10 +511,11 @@ export function attachAdminPresensiListeners() {
       return;
     }
 
+    const acad = store.getAcademicLabels();
     const eventTitle = document.getElementById('presensi-event-title')?.textContent || 'Kegiatan';
     const isProker = _attendanceData.event?.category_type === 'proker';
     const rows = [
-      ['No', 'Nama Anggota', 'NIM/ID', 'Jabatan / Peran', 'Divisi', 'Fakultas/Unit', 'Status Kehadiran', 'Metode', 'Waktu Scan']
+      ['No', 'Nama Anggota', `${acad.student_id_label}/ID`, 'Jabatan / Peran', acad.division, `${acad.faculty_label}/Unit`, 'Status Kehadiran', 'Metode', 'Waktu Scan']
     ];
 
     _attendanceData.attendees.forEach((a, i) => {
@@ -551,7 +553,7 @@ export function attachAdminPresensiListeners() {
     const ticketList = _attendanceData.ticket_participants || [];
     if (ticketList.length > 0) {
       const tRows = [
-        ['No', 'Kode Tiket', 'Nama Peserta', 'NIM/ID', 'No. WhatsApp', 'Prodi/Instansi', 'Status Bayar', 'Metode Bayar', 'Nominal (Rp)', 'Status Kehadiran', 'Waktu Check-In']
+        ['No', 'Kode Tiket', 'Nama Peserta', `${acad.student_id_label}/ID`, 'No. WhatsApp', `${acad.major_label}/Instansi`, 'Status Bayar', 'Metode Bayar', 'Nominal (Rp)', 'Status Kehadiran', 'Waktu Check-In']
       ];
       ticketList.forEach((tp, idx) => {
         tRows.push([
@@ -585,9 +587,19 @@ export function attachAdminPresensiListeners() {
     const container = document.getElementById('attendance-list-container');
     if (!container) return;
 
-    // Update filter counts
-    const totalCount = _attendanceData.attendees.length;
-    const hadirCount = _attendanceData.attendees.filter(a => a.attendance_status === 'hadir').length;
+    const tickets = _attendanceData.ticket_participants || [];
+    const isTicketActive = (tp) => tp.payment_status === 'lunas' || (tp.payment_status === 'gratis' && tp.reg_status === 'disetujui');
+    const isTicketPresent = (tp) => !!tp.checked_in_at || tp.attendance_status === 'hadir';
+
+    // Peserta tiket yang sekaligus anggota aktif sudah terwakili di daftar anggota — hindari double-count
+    const memberIdSet = new Set((_attendanceData.attendees || []).map(a => String(a.member_id)));
+    const isMemberTicket = (tp) => tp.member_id && memberIdSet.has(String(tp.member_id));
+    const uniqueTickets = tickets.filter(tp => !isMemberTicket(tp));
+
+    // Update filter counts (gabungan anggota + peserta tiket, unik per orang)
+    const memberList = _attendanceData.attendees;
+    const totalCount = memberList.length + uniqueTickets.length;
+    const hadirCount = memberList.filter(a => a.attendance_status === 'hadir').length + uniqueTickets.filter(isTicketPresent).length;
     const alpaCount = totalCount - hadirCount;
 
     const countAllEl = document.getElementById('badge-count-all');
@@ -597,31 +609,43 @@ export function attachAdminPresensiListeners() {
     if (countHadirEl) countHadirEl.textContent = `(${hadirCount})`;
     if (countAlpaEl) countAlpaEl.textContent = `(${alpaCount})`;
 
-    let items = _attendanceData.attendees;
+    let memberItems = memberList;
+    let ticketItems = tickets;
     if (activeFilter === 'hadir') {
-      items = items.filter(a => a.attendance_status === 'hadir');
+      memberItems = memberItems.filter(a => a.attendance_status === 'hadir');
+      ticketItems = ticketItems.filter(isTicketPresent);
     } else if (activeFilter === 'alpa') {
-      items = items.filter(a => a.attendance_status !== 'hadir');
+      memberItems = memberItems.filter(a => a.attendance_status !== 'hadir');
+      ticketItems = ticketItems.filter(tp => !isTicketPresent(tp));
     }
 
     if (searchQuery) {
-      items = items.filter(a =>
+      memberItems = memberItems.filter(a =>
         (a.name || '').toLowerCase().includes(searchQuery) ||
         (a.nim || a.member_id || '').toLowerCase().includes(searchQuery) ||
         (a.faculty || a.unit || '').toLowerCase().includes(searchQuery) ||
         (a.display_role || '').toLowerCase().includes(searchQuery) ||
         (a.display_division || '').toLowerCase().includes(searchQuery)
       );
+      ticketItems = ticketItems.filter(tp =>
+        (tp.name || '').toLowerCase().includes(searchQuery) ||
+        (tp.registration_code || '').toLowerCase().includes(searchQuery) ||
+        (tp.nim || '').toLowerCase().includes(searchQuery) ||
+        (tp.phone || '').toLowerCase().includes(searchQuery) ||
+        (tp.faculty || '').toLowerCase().includes(searchQuery)
+      );
     }
 
-    if (!items.length) {
-      container.innerHTML = `<div class="p-8 text-center text-slate-400 text-xs">Tidak ada data anggota yang cocok.</div>`;
+    if (!memberItems.length && !ticketItems.length) {
+      container.innerHTML = `<div class="p-8 text-center text-slate-400 text-xs">Tidak ada data yang cocok.</div>`;
       return;
     }
 
     const isProker = _attendanceData.event?.category_type === 'proker';
+    let html = '';
 
-    container.innerHTML = items.map(a => {
+    if (memberItems.length) {
+      html += memberItems.map(a => {
       const isPresent = a.attendance_status === 'hadir';
       const roleText = a.display_role || a.recorded_role || (isProker ? 'Peserta' : 'Anggota');
       const divText = a.display_division || a.recorded_division;
@@ -681,8 +705,75 @@ export function attachAdminPresensiListeners() {
         </div>
       `;
     }).join('');
+    }
 
-    // Attach check-in toggles
+    // Seksi Peserta Tiket / Pendaftar Event
+    if (ticketItems.length) {
+      const payBadge = (tp) => {
+        if (tp.payment_status === 'lunas') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (tp.payment_status === 'gratis') return 'bg-teal-50 text-teal-700 border-teal-200';
+        if (tp.payment_status === 'menunggu_verifikasi') return 'bg-sky-50 text-sky-700 border-sky-200';
+        if (tp.payment_status === 'ditolak') return 'bg-rose-50 text-rose-700 border-rose-200';
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      };
+      const payLabel = (tp) => (tp.payment_status || 'menunggu').replace(/_/g, ' ').toUpperCase();
+
+      html += `
+        <div class="flex items-center gap-2 pt-2 pb-1">
+          <i data-lucide="ticket" class="text-slate-400 text-xs"></i>
+          <span class="text-[11px] font-black uppercase tracking-wider text-slate-500">Peserta Tiket / Pendaftar (${ticketItems.length})</span>
+        </div>
+      ` + ticketItems.map(tp => {
+        const present = isTicketPresent(tp);
+        const active = isTicketActive(tp);
+        const methodLabel = tp.attendance_method === 'face' ? 'Wajah' : tp.attendance_method === 'qr' ? 'QR' : tp.attendance_method === 'nfc' ? 'NFC' : tp.attendance_method ? 'Manual' : null;
+        const timeStr = tp.checked_in_at || tp.scanned_at || '';
+
+        return `
+        <div class="p-3 rounded-2xl bg-white hover:bg-slate-50/80 border border-slate-200/90 flex items-center justify-between gap-3 transition shadow-2xs">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h4 class="font-black text-slate-900 text-xs sm:text-sm truncate">${escapeHtml(tp.name || '-')}</h4>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-violet-50 text-violet-700 border border-violet-200">Tiket</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${payBadge(tp)}">${escapeHtml(payLabel(tp))}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 font-mono mt-1 flex items-center gap-1.5 flex-wrap">
+              <span>${escapeHtml(tp.registration_code || '-')}</span>
+              ${tp.nim ? `<span>•</span> <span class="font-sans">${escapeHtml(tp.nim)}</span>` : ''}
+              ${tp.phone && tp.phone !== '-' ? `<span>•</span> <span class="font-sans">${escapeHtml(tp.phone)}</span>` : ''}
+              ${present && methodLabel ? `
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold font-sans bg-blue-50 text-blue-700 border border-blue-100">
+                  ${methodLabel}
+                </span>
+              ` : ''}
+              ${timeStr ? `<span class="text-slate-400 font-sans">• ${escapeHtml(String(timeStr).slice(0, 19))}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${active ? `
+              <button type="button" class="btn-mark-ticket h-8 px-3 rounded-xl text-xs font-bold active:scale-95 transition flex items-center gap-1 ${
+                present
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200'
+              }"
+                data-participant-id="${tp.participant_id}" data-status="${present ? 'alpa' : 'hadir'}">
+                <i class="bi ${present ? 'bi-check2-circle' : 'bi-circle'} text-xs"></i>
+                <span>${present ? 'Hadir' : 'Absen'}</span>
+              </button>
+            ` : `
+              <span class="text-[10px] font-bold text-slate-400 px-2">Nonaktif</span>
+            `}
+          </div>
+        </div>
+        `;
+      }).join('');
+    }
+
+    container.innerHTML = html;
+    refreshIcons(container);
+
+    // Attach check-in toggles (anggota)
     container.querySelectorAll('.btn-mark-attendance').forEach(b => {
       b.addEventListener('click', async () => {
         const mId = b.dataset.memberId;
@@ -696,9 +787,34 @@ export function attachAdminPresensiListeners() {
           if (r?.success) {
             showToast(`Status diubah: ${newStatus}`, 'success');
             await loadAttendanceData(_activeAttendanceEvent, renderFilteredList);
+          } else {
+            showToast(r?.message || 'Gagal mengubah absensi', 'error');
           }
         } catch {
           showToast('Gagal mengubah absensi', 'error');
+        }
+      });
+    });
+
+    // Attach check-in toggles (peserta tiket)
+    container.querySelectorAll('.btn-mark-ticket').forEach(b => {
+      b.addEventListener('click', async () => {
+        const pId = b.dataset.participantId;
+        const newStatus = b.dataset.status;
+        try {
+          const r = await adminAuth.fetchApi(`api/index.php?action=admin-event-attendance&event_id=${_activeAttendanceEvent}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ participant_id: pId, status: newStatus, method: 'manual' })
+          });
+          if (r?.success) {
+            showToast(`Check-in tiket: ${r.participant_name || ''}`, 'success');
+            await loadAttendanceData(_activeAttendanceEvent, renderFilteredList);
+          } else {
+            showToast(r?.message || 'Gagal mengubah absensi tiket', 'error');
+          }
+        } catch {
+          showToast('Gagal mengubah absensi tiket', 'error');
         }
       });
     });
@@ -714,6 +830,7 @@ async function loadAttendanceData(eventId, callback) {
     if (res?.attendees) {
       _attendanceData = res;
       const isProker = res.event?.category_type === 'proker';
+      const isInternal = res.event?.category_type === 'internal';
 
       const titleEl = document.getElementById('presensi-event-title');
       if (titleEl && res.event?.title) titleEl.textContent = res.event.title;
@@ -745,12 +862,20 @@ async function loadAttendanceData(eventId, callback) {
         if (attCatLabel) attCatLabel.textContent = 'Program Kerja';
         if (catIcon) catIcon.setAttribute('class', 'bi bi-diagram-3-fill');
         if (catIconContainer) catIconContainer.className = 'size-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg shrink-0';
+      } else if (isInternal) {
+        if (catBadge) {
+          catBadge.className = 'text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1';
+        }
+        if (catLabel) catLabel.textContent = 'Kegiatan Internal';
+        if (attCatLabel) attCatLabel.textContent = 'Kegiatan Internal';
+        if (catIcon) catIcon.setAttribute('class', 'bi bi-calendar-event');
+        if (catIconContainer) catIconContainer.className = 'size-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0';
       } else {
         if (catBadge) {
           catBadge.className = 'text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 flex items-center gap-1';
         }
-        if (catLabel) catLabel.textContent = 'Kegiatan Biasa';
-        if (attCatLabel) attCatLabel.textContent = 'Kegiatan Biasa';
+        if (catLabel) catLabel.textContent = 'Kegiatan';
+        if (attCatLabel) attCatLabel.textContent = 'Kegiatan';
         if (catIcon) catIcon.setAttribute('class', 'bi bi-calendar2-event-fill');
         if (catIconContainer) catIconContainer.className = 'size-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shrink-0';
       }
@@ -758,8 +883,9 @@ async function loadAttendanceData(eventId, callback) {
       const presentEl = document.getElementById('att-present-count');
       const totalEl = document.getElementById('att-total-count');
 
-      const presCount = res.stats?.presentCount || 0;
-      const totCount = res.stats?.totalMembers || 0;
+      const st = res.stats || {};
+      const presCount = st.combinedPresent ?? ((st.presentCount || 0) + (st.ticketCheckedIn || 0));
+      const totCount = st.combinedTotal ?? ((st.totalMembers || 0) + (st.activeTickets || 0));
       if (presentEl) presentEl.textContent = presCount;
       if (totalEl) totalEl.textContent = totCount;
 

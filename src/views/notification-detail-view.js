@@ -7,11 +7,12 @@
  * 4. Perubahan Data Diri (Before vs After), Pendaftaran Baru (Admin) & Keamanan Akun (profile)
  * 5. Pengumuman & Pemberitahuan Umum (announcement / general)
  */
-import { escapeHtml, formatDateIndo, resolvePhotoUrl, sanitizeUrl } from '../core/utils.js';
+import { escapeHtml, formatDateIndo, resolvePhotoUrl, secureFileUrl, sanitizeUrl } from '../core/utils.js';
 import { auth } from '../core/auth-store.js';
 import { adminAuth } from '../core/admin-auth-store.js';
 import { refreshIcons } from '../core/icons.js';
 import { showToast } from '../components/toast.js';
+import { store } from '../core/data-store.js';
 
 let _currentNotif = null;
 
@@ -34,7 +35,7 @@ function cleanEmojiTitle(title) {
 
 function renderProofSection(proofPath) {
   if (!proofPath || proofPath === 'GATEWAY_VERIFIED' || proofPath === 'CASH_ADMIN') return '';
-  const url = sanitizeUrl(resolvePhotoUrl(proofPath));
+  const url = sanitizeUrl(secureFileUrl(proofPath));
   const isPdf = proofPath.toLowerCase().endsWith('.pdf');
   return `
     <div class="bg-white rounded-2xl border border-[#E6E9F2] p-4 flex flex-col gap-3 shadow-2xs">
@@ -129,7 +130,7 @@ function renderOrderDetail(item, org, isAdminScope) {
             <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden flex items-center justify-center shrink-0">
               ${it.product_image
                 ? `<img src="${escapeHtml(resolvePhotoUrl(it.product_image))}" alt="${escapeHtml(it.product_name)}" class="w-full h-full object-cover">`
-                : `<i data-lucide="shopping-bag" class="w-5 h-5 text-slate-400"></i>`}
+                : `<i data-lucide="shopping-cart" class="w-5 h-5 text-slate-400"></i>`}
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(it.product_name)}</div>
@@ -178,7 +179,7 @@ function renderOrderDetail(item, org, isAdminScope) {
       ` : `
         <a href="#/market"
            class="w-full h-11 px-4 rounded-xl bg-primary text-primary-contrast font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition whitespace-nowrap">
-          <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i>
+          <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0"></i>
           <span>Buka Toko</span>
         </a>
         <a href="#/order-status"
@@ -449,16 +450,17 @@ function renderProfileDetail(item, isAdminScope) {
   const isPinNotif = (item.title || '').toLowerCase().includes('pin');
 
   if (pr) {
+    const acad = store.getAcademicLabels();
     const isApproved = pr.status === 'disetujui';
     const isRejected = pr.status === 'ditolak';
     const fields = [
       { label: 'Nama Lengkap', before: pr.current_name, after: pr.requested_name },
-      { label: 'NIM', before: pr.current_nim, after: pr.requested_nim },
+      { label: acad.student_id_label, before: pr.current_nim, after: pr.requested_nim },
       { label: 'Email', before: pr.current_email, after: pr.requested_email },
       { label: 'No. WhatsApp', before: pr.current_phone, after: pr.requested_phone },
-      { label: 'Fakultas', before: pr.current_faculty, after: pr.requested_faculty },
-      { label: 'Program Studi', before: pr.current_major, after: pr.requested_major },
-      { label: 'Angkatan', before: pr.current_year, after: pr.requested_year }
+      { label: acad.faculty_label, before: pr.current_faculty, after: pr.requested_faculty },
+      { label: acad.major_label, before: pr.current_major, after: pr.requested_major },
+      { label: acad.batch_label, before: pr.current_year, after: pr.requested_year }
     ].filter(f => String(f.after || '').trim() !== '' && String(f.after || '') !== String(f.before || ''));
 
     return `
@@ -527,7 +529,7 @@ function renderProfileDetail(item, isAdminScope) {
         <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.body || '')}</p>
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col gap-2 text-xs">
           <div class="flex justify-between gap-3"><span class="text-slate-500">Nama Lengkap</span><span class="font-bold text-slate-900">${escapeHtml(reg.full_name || '-')}</span></div>
-          <div class="flex justify-between gap-3"><span class="text-slate-500">NIM</span><span class="font-mono font-bold text-slate-900">${escapeHtml(reg.nim || '-')}</span></div>
+          <div class="flex justify-between gap-3"><span class="text-slate-500">${escapeHtml(store.getAcademicLabels().student_id_label)}</span><span class="font-mono font-bold text-slate-900">${escapeHtml(reg.nim || '-')}</span></div>
           <div class="flex justify-between gap-3"><span class="text-slate-500">No. WhatsApp</span><span class="font-mono font-semibold text-slate-800">${escapeHtml(reg.phone || '-')}</span></div>
           ${reg.email ? `<div class="flex justify-between gap-3"><span class="text-slate-500">Email</span><span class="font-semibold text-slate-800">${escapeHtml(reg.email)}</span></div>` : ''}
           <div class="flex justify-between gap-3"><span class="text-slate-500">Status</span><span class="font-bold uppercase text-amber-700">${escapeHtml(reg.status || 'pending')}</span></div>
@@ -540,7 +542,7 @@ function renderProfileDetail(item, isAdminScope) {
                 <div class="p-3 bg-white text-xs flex flex-col gap-0.5">
                   <span class="font-bold text-slate-500">${escapeHtml(a.label || 'Pertanyaan')}</span>
                   ${a.file_path
-                    ? `<a href="${escapeHtml(sanitizeUrl(resolvePhotoUrl(a.file_path)))}" target="_blank" rel="noopener noreferrer" class="font-bold text-primary hover:underline">${escapeHtml(a.file_name || 'Lihat Berkas Lampiran')}</a>`
+                    ? `<a href="${escapeHtml(sanitizeUrl(secureFileUrl(a.file_path)))}" target="_blank" rel="noopener noreferrer" class="font-bold text-primary hover:underline">${escapeHtml(a.file_name || 'Lihat Berkas Lampiran')}</a>`
                     : `<span class="font-semibold text-slate-800">${escapeHtml(a.answer_text || '-')}</span>`}
                 </div>
               `).join('')}

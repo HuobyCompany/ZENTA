@@ -2,13 +2,15 @@
  * Ormawa 2.0 - Admin Buku Kas View (Uang Masuk & Keluar Operasional + Cetak Kwitansi)
  * Rute: #/admin/kas
  */
-import { escapeHtml, resolvePhotoUrl } from '../../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
-import { renderErrorState } from '../../components/empty-state.js';
+import { renderEmptyState, renderErrorState } from '../../components/empty-state.js';
+import { renderListSkeleton } from '../../components/skeleton.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { renderCustomDropdown, initCustomDropdowns } from '../../core/dropdown.js';
 import { refreshIcons } from '../../core/icons.js';
+import { animateRollingNumber, animateLayoutChange, applyStagger } from '../../core/motion.js';
 
 let _financesData = { transactions: [], summary: { totalIncome: 0, totalExpense: 0, balance: 0, pendingAmount: 0, pendingCount: 0 } };
 let _activeCategoryFilter = 'all';
@@ -231,9 +233,9 @@ async function loadKasData(org) {
     const pendBanner = document.getElementById('kas-pending-banner');
     const pendText = document.getElementById('kas-pending-text');
 
-    if (balEl) balEl.textContent = 'Rp\u00a0' + Number(_financesData.summary.balance || 0).toLocaleString('id-ID');
-    if (incEl) incEl.textContent = '+Rp\u00a0' + Number(_financesData.summary.totalIncome || 0).toLocaleString('id-ID');
-    if (expEl) expEl.textContent = '-Rp\u00a0' + Number(_financesData.summary.totalExpense || 0).toLocaleString('id-ID');
+    if (balEl) animateRollingNumber(balEl, Number(_financesData.summary.balance || 0), { format: 'currency', startValue: 0 });
+    if (incEl) animateRollingNumber(incEl, Number(_financesData.summary.totalIncome || 0), { format: 'currency', prefix: '+Rp\u00a0', startValue: 0 });
+    if (expEl) animateRollingNumber(expEl, Number(_financesData.summary.totalExpense || 0), { format: 'currency', prefix: '-Rp\u00a0', startValue: 0 });
 
     const pendCount = Number(_financesData.summary.pendingCount || 0);
     const pendAmt = Number(_financesData.summary.pendingAmount || 0);
@@ -283,19 +285,35 @@ function renderTxList(org) {
   if (countLabel) countLabel.textContent = `(${list.length} transaksi)`;
 
   if (!list.length) {
-    container.innerHTML = `
-      <div class="p-8 text-center text-slate-400 text-xs">
-        <i data-lucide="wallet" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
-        Belum ada catatan mutasi kas pada filter ini.
-      </div>
-    `;
+    const isFiltered = _activeCategoryFilter !== 'all' || Boolean(_activeSearchQuery);
+    container.innerHTML = renderEmptyState({
+      icon: 'wallet',
+      title: isFiltered ? 'Mutasi Tidak Ditemukan' : 'Belum Ada Catatan Kas',
+      description: isFiltered
+        ? 'Tidak ada transaksi kas yang cocok dengan filter atau kata kunci saat ini.'
+        : 'Mulai catat pemasukan atau pengeluaran operasional organisasi Anda.',
+      actionText: 'Catat Kas Masuk',
+      actionUrl: '#/admin/kas/catat/masuk',
+      actionIcon: 'plus-circle',
+      secondaryText: isFiltered ? 'Reset Filter' : 'Catat Kas Keluar',
+      secondaryId: isFiltered ? 'btn-reset-kas-filter' : '',
+      secondaryUrl: isFiltered ? '' : '#/admin/kas/catat/keluar'
+    });
+    document.getElementById('btn-reset-kas-filter')?.addEventListener('click', () => {
+      _activeCategoryFilter = 'all';
+      _activeSearchQuery = '';
+      const searchEl = document.getElementById('kas-search-input');
+      if (searchEl) searchEl.value = '';
+      renderTxList(org);
+    });
     refreshIcons(container);
     return;
   }
 
   const orgName = org?.meta?.name || 'Organisasi Mahasiswa';
 
-  container.innerHTML = list.map(t => {
+  animateLayoutChange(container, () => {
+    container.innerHTML = list.map(t => {
     const isIncome = (t.transaction_type || t.type) === 'income';
     const amountFmt = (isIncome ? '+ Rp\u00a0' : '- Rp\u00a0') + Number(t.amount || 0).toLocaleString('id-ID');
     const dateFmt = t.transaction_date ? new Date(t.transaction_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
@@ -304,7 +322,7 @@ function renderTxList(org) {
     const hasProof = Boolean(t.proof_path && t.proof_path !== 'GATEWAY_VERIFIED' && t.proof_path !== 'CASH_ADMIN');
 
     return `
-      <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-white flex flex-col gap-2 transition shadow-2xs">
+      <div data-layout-id="tx-${t.id}" class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-white flex flex-col gap-2 transition shadow-2xs">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="size-9 rounded-xl ${isIncome ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'} flex items-center justify-center shrink-0">
@@ -335,7 +353,7 @@ function renderTxList(org) {
           </div>
           <div class="flex items-center gap-1.5">
             ${hasProof ? `
-              <a href="${escapeHtml(resolvePhotoUrl(t.proof_path))}" target="_blank" rel="noopener noreferrer"
+              <a href="${escapeHtml(secureFileUrl(t.proof_path))}" target="_blank" rel="noopener noreferrer"
                 class="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1">
                 <i data-lucide="image" class="w-3.5 h-3.5"></i>
                 <span>Bukti</span>
@@ -357,6 +375,7 @@ function renderTxList(org) {
       </div>
     `;
   }).join('');
+  }, '[data-layout-id]');
   refreshIcons(container);
 
   // Delete manual transaction listeners

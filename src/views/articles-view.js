@@ -6,6 +6,8 @@
  */
 
 import { escapeHtml, copyText } from '../core/utils.js';
+import { renderEmptyState } from '../components/empty-state.js';
+import { applyStagger } from '../core/motion.js';
 
 /* ==========================================================================
    1. DAFTAR ARTIKEL DENGAN SEARCH BAR DI BAWAH HEADER
@@ -48,12 +50,15 @@ export function renderArticlesView(org) {
 function renderArticleCards(articles) {
   if (!articles.length) {
     return `
-      <div class="lg:col-span-full bg-white rounded-[20px] p-8 border border-[#E6E9F2] text-center flex flex-col items-center gap-2 mt-2">
-        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xl mb-1">
-          <i data-lucide="newspaper"></i>
-        </div>
-        <p class="text-[15px] font-bold text-slate-800">Tidak Ada Artikel</p>
-        <p class="text-[13px] text-slate-500">Artikel yang kamu cari tidak ditemukan atau belum dipublikasikan.</p>
+      <div class="lg:col-span-full mt-2">
+        ${renderEmptyState({
+          icon: 'newspaper',
+          title: 'Tidak Ada Artikel',
+          description: 'Artikel yang kamu cari tidak ditemukan atau belum dipublikasikan.',
+          actionText: 'Kembali ke Beranda',
+          actionUrl: '#/',
+          actionIcon: 'home'
+        })}
       </div>
     `;
   }
@@ -63,6 +68,17 @@ function renderArticleCards(articles) {
        class="bg-white rounded-[20px] p-4 border border-[#E6E9F2] shadow-xs hover:border-slate-300 active:scale-[0.99] transition-all flex flex-col gap-2.5 group"
        data-article-id="${escapeHtml(art.id)}"
        aria-label="${escapeHtml(art.title)}">
+      ${art.cover ? `
+        <div class="relative w-full rounded-xl overflow-hidden bg-slate-100">
+          <img src="${escapeHtml(art.cover)}" alt="" loading="lazy"
+               class="w-full h-auto block group-hover:scale-[1.02] transition-transform duration-300">
+          ${Array.isArray(art.images) && art.images.length > 1 ? `
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/55 text-white text-[10px] font-bold backdrop-blur-xs flex items-center gap-1">
+              <i data-lucide="images" class="w-3 h-3"></i>${art.images.length}
+            </span>
+          ` : ''}
+        </div>
+      ` : ''}
       <div class="flex items-center justify-between text-[12px] font-medium text-slate-500">
         <span class="px-2.5 py-0.5 rounded-full bg-[var(--color-primary-10)] text-primary font-bold text-[12px]">
           ${escapeHtml(art.category || 'Berita')}
@@ -89,6 +105,101 @@ function renderArticleCards(articles) {
       </div>
     </a>
   `).join('');
+}
+
+/* ==========================================================================
+   GALERI FOTO ARTIKEL — carousel geser (scroll-snap) ala Instagram
+   1 postingan bisa berisi banyak foto; navigasi: swipe, panah, dots, keyboard
+   ========================================================================== */
+function renderArticleGallery(article) {
+  const imgs = (Array.isArray(article.images) && article.images.length
+    ? article.images
+    : (article.cover ? [article.cover] : []))
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+
+  if (!imgs.length) {
+    return `
+      <div class="w-full aspect-[16/9] rounded-xl overflow-hidden bg-slate-900 flex flex-col items-center justify-center text-slate-500 p-4 relative shadow-xs">
+        <i data-lucide="image" class="text-4xl mb-2 text-slate-600"></i>
+        <span class="text-xs font-semibold text-slate-400 text-center px-4">${escapeHtml(article.title)}</span>
+      </div>`;
+  }
+
+  const multi = imgs.length > 1;
+  return `
+    <div class="relative w-full rounded-xl overflow-hidden bg-slate-900 shadow-xs select-none" id="article-carousel" data-total="${imgs.length}">
+      <div id="article-carousel-track" tabindex="0"
+           class="flex overflow-x-auto snap-x snap-mandatory ${multi ? 'scroll-smooth' : ''} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-xl"
+           style="scrollbar-width:none;-ms-overflow-style:none;"
+           role="region" aria-label="Galeri foto artikel" aria-roledescription="carousel">
+        ${imgs.map((src, i) => `
+          <div class="w-full shrink-0 snap-center" data-slide="${i}">
+            <img src="${escapeHtml(src)}" alt="${escapeHtml(article.title)} — foto ${i + 1} dari ${imgs.length}"
+                 ${i === 0 ? '' : 'loading="lazy"'} draggable="false"
+                 class="w-full h-auto block">
+          </div>`).join('')}
+      </div>
+      ${multi ? `
+        <button type="button" id="article-carousel-prev" aria-label="Foto sebelumnya"
+                class="absolute left-2 top-1/2 -translate-y-1/2 size-11 rounded-full bg-black/45 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-xs transition active:scale-95">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <button type="button" id="article-carousel-next" aria-label="Foto berikutnya"
+                class="absolute right-2 top-1/2 -translate-y-1/2 size-11 rounded-full bg-black/45 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-xs transition active:scale-95">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+        <div id="article-carousel-dots" class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+          ${imgs.map((_, i) => `
+            <button type="button" data-dot="${i}" aria-label="Ke foto ${i + 1}"
+                    class="h-2 rounded-full transition-all ${i === 0 ? 'w-5 bg-white' : 'w-2 bg-white/50'}"></button>`).join('')}
+        </div>
+        <div id="article-carousel-counter" aria-live="polite"
+             class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-bold backdrop-blur-xs">
+          1 / ${imgs.length}
+        </div>
+      ` : ''}
+    </div>`;
+}
+
+function initArticleCarousel() {
+  const root = document.getElementById('article-carousel');
+  const track = document.getElementById('article-carousel-track');
+  if (!root || !track) return;
+  const total = Number(root.dataset.total || 0);
+  if (total <= 1) return;
+
+  const dots = [...root.querySelectorAll('[data-dot]')];
+  const counter = document.getElementById('article-carousel-counter');
+  let active = 0;
+
+  const setActive = (i) => {
+    active = Math.max(0, Math.min(total - 1, i));
+    dots.forEach((d, idx) => {
+      d.className = `h-2 rounded-full transition-all ${idx === active ? 'w-5 bg-white' : 'w-2 bg-white/50'}`;
+    });
+    if (counter) counter.textContent = `${active + 1} / ${total}`;
+  };
+
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (i !== active) setActive(i);
+  }, { passive: true });
+
+  const go = (dir) => track.scrollTo({ left: track.clientWidth * (active + dir), behavior: 'smooth' });
+  document.getElementById('article-carousel-prev')?.addEventListener('click', () => go(-1));
+  document.getElementById('article-carousel-next')?.addEventListener('click', () => go(1));
+  dots.forEach((d) => d.addEventListener('click', () => {
+    track.scrollTo({ left: track.clientWidth * Number(d.dataset.dot), behavior: 'smooth' });
+  }));
+
+  // Keyboard: panah kiri/kanan saat carousel dalam fokus
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+  });
+
+  setActive(0);
 }
 
 /* ==========================================================================
@@ -198,19 +309,9 @@ export function renderArticleDetailView(org, articleId) {
           </div>
         </div>
 
-        <!-- 4. FOTO UTAMA & CAPTION (CNN Style) -->
+        <!-- 4. GALERI FOTO ARTIKEL (Carousel geser ala Instagram) -->
         <div class="flex flex-col gap-2 my-1">
-          <div class="w-full ${article.cover ? '' : 'aspect-[16/9] '}rounded-xl overflow-hidden bg-slate-900 relative shadow-xs">
-            ${article.cover ? `
-              <img src="${escapeHtml(article.cover)}" alt="${escapeHtml(article.title)}" class="w-full h-auto block">
-            ` : `
-              <!-- Placeholder visual berita bila tanpa foto asli -->
-              <div class="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-slate-500 p-4 relative">
-                <i data-lucide="image" class="text-4xl mb-2 text-slate-600"></i>
-                <span class="text-xs font-semibold text-slate-400 text-center px-4">${escapeHtml(article.title)}</span>
-              </div>
-            `}
-          </div>
+          ${renderArticleGallery(article)}
 
           <!-- Keterangan Foto / Caption -->
           <p class="text-[12px] text-slate-500 leading-relaxed italic">
@@ -297,6 +398,8 @@ export function attachArticlesListeners(org) {
 }
 
 export function attachArticleDetailListeners() {
+  initArticleCarousel();
+
   function showToast(msg = 'Tautan berhasil disalin!') {
     const toast = document.getElementById('share-toast');
     const toastMsg = document.getElementById('share-toast-msg');

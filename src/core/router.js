@@ -11,6 +11,13 @@ export class Router {
     this.previousRoute = null;
     this.listener = null;
 
+    // Jejak hash yang benar-benar menempati entri history browser.
+    // Dipakai canGoBack() agar tombol Kembali tidak pernah memanggil
+    // history.back() ketika tidak ada halaman dalam aplikasi sebelumnya.
+    this._stack = [];
+    this._stackIndex = -1;
+    this._replacing = false;
+
     window.addEventListener('hashchange', () => this.handleRouting());
   }
 
@@ -148,9 +155,15 @@ export class Router {
         } else if (action === 'presensi' || action === 'absensi') {
           view = 'admin-presensi';
           param = extra || null;
+        } else if (action === 'pendaftaran' || action === 'pembayaran') {
+          view = 'admin-kegiatan-pendaftaran';
+          param = extra || null;
         } else {
           view = 'admin-kegiatan';
         }
+      } else if (param === 'pendaftaran' || param === 'pembayaran') {
+        view = 'admin-kegiatan-pendaftaran';
+        param = action || null;
       } else if (param === 'kepanitiaan') {
         view = 'admin-kepanitiaan';
         param = action || null;
@@ -303,9 +316,51 @@ export class Router {
     const route = this.parseLocation();
     this.previousRoute = this.currentRoute;
     this.currentRoute = route;
+    this._recordHistory();
     if (typeof this.listener === 'function') {
       this.listener(route);
     }
+  }
+
+  /**
+   * Sinkronkan _stack/_stackIndex dengan entri history browser.
+   * Setiap navigate() = entri baru (push), replace() = menimpa puncak,
+   * hashchange dari history.back()/forward() = menggeser index.
+   */
+  _recordHistory() {
+    const wasReplacing = this._replacing;
+    this._replacing = false;
+
+    let hash = window.location.hash || '#/';
+    if (hash === '#') hash = '#/';
+
+    const s = this._stack;
+    const i = this._stackIndex;
+
+    if (wasReplacing) {
+      if (i >= 0) {
+        s[i] = hash;
+      } else {
+        s.push(hash);
+        this._stackIndex = 0;
+      }
+      return;
+    }
+
+    if (i >= 0 && s[i] === hash) return;                    // hash tidak berubah
+    if (i > 0 && s[i - 1] === hash) {                       // mundur (back)
+      this._stackIndex = i - 1;
+      return;
+    }
+    if (i >= 0 && i + 1 < s.length && s[i + 1] === hash) { // maju (forward)
+      this._stackIndex = i + 1;
+      return;
+    }
+
+    // Navigasi baru: buang entri "maju" lalu push
+    this._stack = s.slice(0, i + 1);
+    this._stack.push(hash);
+    this._stackIndex = this._stack.length - 1;
   }
 
   /**
@@ -334,15 +389,21 @@ export class Router {
     if (!url.startsWith('#')) {
       url = '#' + (url.startsWith('/') ? url : '/' + url);
     }
+    // Tandai agar _recordHistory menimpa puncak stack (bukan push),
+    // hanya jika hash benar-benar berubah (hashchange pasti terpicu).
+    if (url !== (window.location.hash || '#/')) {
+      this._replacing = true;
+    }
     const base = window.location.pathname + window.location.search;
     window.location.replace(base + url);
   }
 
   /**
-   * True jika pengguna datang dari halaman lain di dalam aplikasi ini (aman memakai history.back()).
+   * True jika ada halaman sebelumnya DI DALAM aplikasi ini
+   * (berdasarkan jejak history nyata, bukan sekadar rute terakhir dirender).
    */
   canGoBack() {
-    return !!this.previousRoute && this.previousRoute.path !== (this.currentRoute && this.currentRoute.path);
+    return this._stackIndex > 0;
   }
 
   /**

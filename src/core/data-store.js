@@ -3,6 +3,8 @@
  * Memuat profil organisasi aktif dari database API
  */
 
+import { getAcademicLabels, getEducationLevel } from './education-presets.js';
+
 class DataStore {
   constructor() {
     this.currentOrg = null;
@@ -82,7 +84,8 @@ class DataStore {
       };
     }
     if (!data.recruitment) {
-      data.recruitment = { isOpen: true, title: 'Formulir Pendaftaran Mahasiswa Baru', closedMessage: '' };
+      const acad = getAcademicLabels(data);
+      data.recruitment = { isOpen: true, title: `Formulir Pendaftaran ${acad.member_type_label} Baru`, closedMessage: '' };
     }
     if (!Array.isArray(data.homeSections)) {
       data.homeSections = ['hero', 'stats', 'about_preview', 'events_upcoming', 'leadership_preview', 'gallery_preview', 'cta_join'];
@@ -105,11 +108,27 @@ class DataStore {
    * Get dynamic dictionary label based on org customization
    */
   getLabel(key, fallbackText) {
+    const acad = getAcademicLabels(this.currentOrg);
     const labels = this.currentOrg?.labels;
-    if (!labels || typeof labels !== 'object' || Array.isArray(labels)) return fallbackText;
-    if (!Object.prototype.hasOwnProperty.call(labels, key)) return fallbackText;
-    const val = labels[key];
-    return (typeof val === 'string' && val.trim() !== '') ? val : fallbackText;
+    if (labels && typeof labels === 'object' && !Array.isArray(labels) && Object.prototype.hasOwnProperty.call(labels, key)) {
+      const val = labels[key];
+      if (typeof val === 'string' && val.trim() !== '') return val;
+    }
+    return acad[key] || fallbackText;
+  }
+
+  /**
+   * Get resolved academic & terminology labels for current org
+   */
+  getAcademicLabels(org = null) {
+    return getAcademicLabels(org || this.currentOrg);
+  }
+
+  /**
+   * Get active education level ('university' | 'school')
+   */
+  getEducationLevel(org = null) {
+    return getEducationLevel(org || this.currentOrg);
   }
 
   /**

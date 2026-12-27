@@ -36,7 +36,7 @@ function buildSidebarSections(org) {
       title: 'Layanan & Aktivitas',
       items: [
         isEventsActive && { label: 'Agenda & Kegiatan', icon: 'calendar', href: '#/kegiatan' },
-        isMarketActive && { label: 'Toko Merchandise', icon: 'shopping-bag', href: '#/market' },
+        isMarketActive && { label: 'Toko Merchandise', icon: 'shopping-cart', href: '#/market' },
         isArticlesActive && { label: 'Artikel & Warta', icon: 'newspaper', href: '#/artikel' },
         isFinanceActive && { label: 'Transparansi Kas', icon: 'wallet', href: '#/kas' }
       ].filter(Boolean)
@@ -127,6 +127,15 @@ function renderSidebarHtml(org) {
       </div>
     </aside>
   `;
+}
+
+/**
+ * Daftar menu publik (datar: Beranda + semua seksi) untuk hold-down dropdown.
+ */
+export function getPublicMenuItems(org) {
+  const items = [{ label: 'Beranda', icon: 'home', href: '#/' }];
+  buildSidebarSections(org).forEach((sec) => items.push(...sec.items));
+  return items;
 }
 
 export function openPublicSidebar(org) {

@@ -25,6 +25,45 @@ function normalizePhoneNumber(?string $phone): string {
     return ltrim($digits, '0');
 }
 
+// Helper normalisasi nomor untuk link wa.me (format internasional 62xxx)
+function normalizeWaPhone(?string $phone): string {
+    $digits = preg_replace('/[^0-9]/', '', (string)$phone);
+    if ($digits === '') return '';
+    if (str_starts_with($digits, '62')) return $digits;
+    if (str_starts_with($digits, '0')) return '62' . substr($digits, 1);
+    return '62' . $digits;
+}
+
+// Rate limit sederhana berbasis file untuk endpoint publik (anti brute-force verifikasi 4 digit)
+function rateLimitAllow(string $bucket, int $maxAttempts = 10, int $windowSeconds = 300): bool {
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ormawa_rl';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    // Housekeeping: ~2% request membersihkan file rate-limit yang sudah kedaluwarsa
+    if (random_int(1, 50) === 1) {
+        foreach ((array)@glob($dir . DIRECTORY_SEPARATOR . '*.json') as $old) {
+            if (is_file($old) && filemtime($old) < time() - 3600) @unlink($old);
+        }
+    }
+    $file = $dir . DIRECTORY_SEPARATOR . md5($bucket) . '.json';
+    $now = time();
+    $data = ['count' => 0, 'reset' => $now + $windowSeconds];
+    if (is_file($file)) {
+        $raw = @file_get_contents($file);
+        $decoded = $raw ? json_decode($raw, true) : null;
+        if (is_array($decoded) && (int)($decoded['reset'] ?? 0) > $now) {
+            $data = $decoded;
+        }
+    }
+    if ((int)$data['count'] >= $maxAttempts) return false;
+    $data['count'] = (int)$data['count'] + 1;
+    @file_put_contents($file, json_encode($data), LOCK_EX);
+    return true;
+}
+
+function clientIp(): string {
+    return (string)($_SERVER['REMOTE_ADDR'] ?? 'cli');
+}
+
 // Helper generate 20-digit pure numeric receipt number
 function generateReceiptNo(int $orgId, PDO $pdo): string {
     $orgPart = str_pad((string)($orgId % 1000), 3, '0', STR_PAD_LEFT);
@@ -43,7 +82,22 @@ function generateReceiptNo(int $orgId, PDO $pdo): string {
 }
 
 // Engine Recurring Billing Otomatis (1-12 bulan / 1-4 minggu)
+// Wrapper dengan MySQL named lock: mencegah 2 request konkuren menjalankan
+// proses tagihan berulang bersamaan dan membuat billing_items ganda
 function processRecurringBilling(PDO $pdo, int $orgId): array {
+    $lockName = 'ormawa_recurring_' . $orgId;
+    $got = (int)$pdo->query('SELECT GET_LOCK(' . $pdo->quote($lockName) . ', 5)')->fetchColumn();
+    if ($got !== 1) {
+        return ['generated_count' => 0, 'skipped' => 'concurrent_run'];
+    }
+    try {
+        return processRecurringBillingInner($pdo, $orgId);
+    } finally {
+        $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lockName) . ')');
+    }
+}
+
+function processRecurringBillingInner(PDO $pdo, int $orgId): array {
     $today = date('Y-m-d');
     $st = $pdo->prepare('SELECT * FROM billing_schedules WHERE organization_id = ? AND is_active = 1 AND next_run_date <= ?');
     $st->execute([$orgId, $today]);
@@ -123,10 +177,13 @@ function isHttpsRequest(): bool {
 // Helper cookie sesi HttpOnly + SameSite=Lax
 function setAuthSessionCookie(string $cookieName, string $token, int $ttlSeconds): void {
     if (php_sapi_name() === 'cli') return;
+    // Di host publik selalu Secure (HTTPS dipaksa .htaccess); di localhost ikuti deteksi HTTPS
+    $hostOnly = explode(':', (string)($_SERVER['HTTP_HOST'] ?? ''))[0];
+    $isLocal = in_array($hostOnly, ['localhost', '127.0.0.1'], true);
     setcookie($cookieName, $token, [
         'expires'  => time() + $ttlSeconds,
         'path'     => '/',
-        'secure'   => isHttpsRequest(),
+        'secure'   => $isLocal ? isHttpsRequest() : true,
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -242,11 +299,29 @@ function verifyOrderAccess(PDO $pdo, array $order, string $providedPhone = '', b
     if (!$usedOrderCode) {
         jsonError('Akses ditolak: Gunakan kode pesanan dan verifikasi nomor WhatsApp', 403);
     }
+    if (!rateLimitAllow('orderverify:' . clientIp() . ':' . (int)$order['id'], 10, 300)) {
+        jsonError('Terlalu banyak percobaan verifikasi. Silakan coba lagi beberapa menit.', 429);
+    }
     $cleanInputPhone = preg_replace('/[^0-9]/', '', $providedPhone);
     $cleanBuyerPhone = preg_replace('/[^0-9]/', '', (string)($order['buyer_phone'] ?? ''));
     if ($cleanInputPhone === '' || $cleanBuyerPhone === '' || substr($cleanBuyerPhone, -4) !== substr($cleanInputPhone, -4)) {
         jsonError('Verifikasi 4 digit terakhir nomor WhatsApp pembeli diperlukan', 403);
     }
+}
+
+// Proyeksi kolom order yang aman diekspos ke endpoint publik (tanpa IP, gateway id, dsb.)
+function publicOrderProjection(array $order): array {
+    $allowed = [
+        'id', 'member_id', 'order_code', 'buyer_name', 'buyer_email', 'buyer_phone',
+        'shipping_address', 'notes', 'subtotal', 'total', 'payment_method', 'proof_path',
+        'reject_reason', 'cancel_reason', 'shipping_note', 'status', 'receipt_no',
+        'paid_at', 'shipped_at', 'completed_at', 'created_at', 'updated_at',
+    ];
+    $out = [];
+    foreach ($allowed as $k) {
+        if (array_key_exists($k, $order)) $out[$k] = $order[$k];
+    }
+    return $out;
 }
 
 // Helper token (Cookie HttpOnly utama, fallback Bearer/X-Auth-Token Header)
@@ -394,6 +469,22 @@ function requireAdminPermission(PDO $pdo, array $admin, string $featureKey): voi
     }
 }
 
+// Cek izin can_edit untuk sebuah fitur (untuk aksi sensitif seperti descriptor biometrik)
+function adminHasFeatureEdit(PDO $pdo, array $admin, string $featureKey): bool {
+    $adminId = (int)$admin['id'];
+    $st = $pdo->prepare('SELECT can_edit FROM admin_feature_permissions WHERE admin_id = ? AND feature_key = ? LIMIT 1');
+    $st->execute([$adminId, $featureKey]);
+    $v = $st->fetchColumn();
+    if ($v !== false) return (int)$v === 1;
+    // Super admin tanpa baris izin sama sekali dianggap punya semua izin (konsisten getAdminPermissions)
+    if (!empty($admin['is_super_admin'])) {
+        $chk = $pdo->prepare('SELECT 1 FROM admin_feature_permissions WHERE admin_id = ? LIMIT 1');
+        $chk->execute([$adminId]);
+        return !$chk->fetchColumn();
+    }
+    return false;
+}
+
 function countOtherActiveAdminManagers(PDO $pdo, int $orgId, int $excludeAdminId): int {
     $st = $pdo->prepare('
         SELECT COUNT(DISTINCT u.id)
@@ -425,7 +516,7 @@ function getActiveMember(PDO $pdo): ?array {
         LEFT JOIN position_assignments pa ON pa.member_id = m.id AND pa.is_active = 1
         LEFT JOIN positions pos ON pos.id = pa.position_id
         LEFT JOIN structure_groups sg ON sg.id = pos.group_id
-        WHERE s.id = ? AND s.expires_at > NOW() AND m.deleted_at IS NULL
+        WHERE s.id = ? AND s.expires_at > NOW() AND m.deleted_at IS NULL AND m.status = "active"
     ');
     $stmt->execute([$token]);
     $member = $stmt->fetch();
@@ -512,6 +603,48 @@ function getActiveOrg(PDO $pdo): array {
     return $org;
 }
 
+function getOrgLabels(array $org): array {
+    $raw = $org['labels'] ?? '{}';
+    $labels = is_array($raw) ? $raw : (json_decode((string)$raw, true) ?: []);
+    $level = (($labels['education_level'] ?? 'university') === 'school') ? 'school' : 'university';
+
+    $defaults = $level === 'school' ? [
+        'education_level' => 'school',
+        'institution_label' => 'Sekolah',
+        'student_id_label' => 'NIS',
+        'student_id_full' => 'Nomor Induk Siswa (NIS / NISN)',
+        'faculty_label' => 'Jurusan',
+        'major_label' => 'Kelas',
+        'member_type_label' => 'Siswa',
+        'batch_label' => 'Tahun Masuk',
+        'card_photo_label' => 'Kartu Pelajar',
+        'org_type_label' => 'Organisasi Siswa'
+    ] : [
+        'education_level' => 'university',
+        'institution_label' => 'Kampus',
+        'student_id_label' => 'NIM',
+        'student_id_full' => 'Nomor Induk Mahasiswa (NIM / NPM)',
+        'faculty_label' => 'Fakultas',
+        'major_label' => 'Program Studi',
+        'member_type_label' => 'Mahasiswa',
+        'batch_label' => 'Angkatan',
+        'card_photo_label' => 'KTM',
+        'org_type_label' => 'Organisasi Mahasiswa'
+    ];
+
+    foreach ($defaults as $k => $v) {
+        if (!isset($labels[$k]) || trim((string)$labels[$k]) === '') {
+            $labels[$k] = $v;
+        }
+    }
+    return $labels;
+}
+
+function getOrgLabel(array $labels, string $key, string $fallback = ''): string {
+    $val = $labels[$key] ?? '';
+    return trim((string)$val) !== '' ? trim((string)$val) : $fallback;
+}
+
 try {
     switch ($action) {
         // ==========================================
@@ -522,7 +655,12 @@ try {
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
 
-            // Fetch active events
+            // Cek member atau admin session untuk menentukan apakah internal events boleh tampil
+            $activeMember = getActiveMember($pdo);
+            $activeAdmin = getActiveAdmin($pdo);
+            $includeInternal = $activeMember || $activeAdmin;
+
+            // Fetch active events (exclude internal unless member logged in)
             $evStmt = $pdo->prepare('
                 SELECT e.*,
                        (SELECT COUNT(*) FROM event_participants ep
@@ -531,6 +669,7 @@ try {
                           AND ep.payment_status NOT IN ("ditolak", "dibatalkan")) as registered_count
                 FROM events e
                 WHERE e.organization_id = ? AND e.status != "draft" AND e.deleted_at IS NULL
+                  ' . ($includeInternal ? '' : 'AND e.category_type != "internal"') . '
                 ORDER BY e.event_date ASC
             ');
             $evStmt->execute([$orgId]);
@@ -781,7 +920,6 @@ try {
                     'payment_gateway_client_key' => $org['payment_gateway_client_key'] ?? '',
                     'payment_gateway_mode' => $org['payment_gateway_mode'] ?? 'sandbox',
                     'wa_business_provider' => $org['wa_business_provider'] ?? 'fonnte',
-                    'wa_business_sender' => $org['wa_business_sender'] ?? '',
                     'whatsapp_admin' => $org['whatsapp_admin'] ?: ($org['whatsapp'] ?? ''),
                     'manual_qris_image' => $org['manual_qris_image'] ?? '',
                     'bank_info' => $org['bank_info'] ?? ''
@@ -793,9 +931,10 @@ try {
             $regFormStmt->execute([$orgId]);
             $regForm = $regFormStmt->fetch();
 
+            $orgLabels = getOrgLabels($org);
             $orgData['recruitment'] = [
                 'isOpen' => $regForm ? (bool)$regForm['is_open'] : true,
-                'title' => $regForm['title'] ?? 'Formulir Pendaftaran Mahasiswa Baru',
+                'title' => $regForm['title'] ?? ('Formulir Pendaftaran ' . getOrgLabel($orgLabels, 'member_type_label', 'Mahasiswa') . ' Baru'),
                 'closedMessage' => $regForm['closed_message'] ?? 'Pendaftaran saat ini telah ditutup oleh pengurus. Terima kasih atas partisipasi Anda.'
             ];
 
@@ -1172,13 +1311,13 @@ try {
                     SELECT m.*, p.full_name as name, p.email, p.phone
                     FROM members m
                     LEFT JOIN persons p ON p.id = m.person_id
-                    WHERE (m.member_number = ? OR p.nim = ?) AND m.deleted_at IS NULL
+                    WHERE (m.member_number = ? OR p.nim = ?) AND m.deleted_at IS NULL AND m.status = "active"
                     LIMIT 1
                 ');
                 $stmt->execute([$cleanIdent, $identifier]);
                 $member = $stmt->fetch();
 
-                if (!$member || !password_verify($password, $member['pin_hash'])) {
+                if (!$member) {
                     $logStmt = $pdo->prepare('INSERT INTO admin_login_attempts (email, success, ip_address) VALUES (?, 0, ?)');
                     $logStmt->execute([$identifier, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
                     jsonError('Nomor anggota atau PIN tidak valid', 401);
@@ -1202,24 +1341,47 @@ try {
 
                 $isCommitteeAdmin = true;
 
-                // Cari atau buat record shadow di admin_users untuk sesi admin
+                // Cari record shadow di admin_users; bila sudah ada, password diverifikasi ke hash admin
+                // (bukan PIN anggota) sehingga ganti password admin benar-benar efektif.
                 $uStmt = $pdo->prepare('SELECT * FROM admin_users WHERE member_id = ? LIMIT 1');
                 $uStmt->execute([$member['id']]);
                 $admin = $uStmt->fetch();
 
-                if (!$admin) {
+                if ($admin) {
+                    if (empty($admin['is_active']) || !password_verify($password, (string)$admin['password_hash'])) {
+                        $logStmt = $pdo->prepare('INSERT INTO admin_login_attempts (email, success, ip_address) VALUES (?, 0, ?)');
+                        $logStmt->execute([$identifier, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
+                        jsonError('Nomor anggota atau kata sandi admin tidak valid', 401);
+                    }
+                    // Akun lama yang password admin-nya masih sama dengan PIN anggota → paksa ganti password
+                    if (empty($admin['must_change_password']) && password_verify($password, (string)($member['pin_hash'] ?? ''))) {
+                        $pdo->prepare('UPDATE admin_users SET must_change_password = 1 WHERE id = ?')->execute([$admin['id']]);
+                        $admin['must_change_password'] = 1;
+                    }
+                    // Pastikan izin minimal terpasang
+                    $pdo->prepare('
+                        INSERT IGNORE INTO admin_feature_permissions (admin_id, feature_key, can_view, can_edit)
+                        VALUES (?, "kegiatan", 1, 1), (?, "kepanitiaan", 1, 1)
+                    ')->execute([$admin['id'], $admin['id']]);
+                } else {
+                    // Bootstrap pertama kali: kredensial = PIN anggota, lalu wajib ganti password (min 8)
+                    if (!password_verify($password, (string)($member['pin_hash'] ?? ''))) {
+                        $logStmt = $pdo->prepare('INSERT INTO admin_login_attempts (email, success, ip_address) VALUES (?, 0, ?)');
+                        $logStmt->execute([$identifier, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
+                        jsonError('Nomor anggota atau PIN tidak valid', 401);
+                    }
                     $panitiaEmail = strtolower($member['member_number']) . '@panitia.local';
                     $memberOrgId = (int)($member['organization_id'] ?? 1);
                     $insStmt = $pdo->prepare('
                         INSERT INTO admin_users (organization_id, name, email, password_hash, is_super_admin, is_active, must_change_password, member_id)
-                        VALUES (?, ?, ?, ?, 0, 1, 0, ?)
+                        VALUES (?, ?, ?, ?, 0, 1, 1, ?)
                     ');
                     $insStmt->execute([$memberOrgId, $member['name'] ?: 'Admin Panitia', $panitiaEmail, $member['pin_hash'], $member['id']]);
                     $adminId = (int)$pdo->lastInsertId();
 
                     // Berikan izin default untuk panitia: kegiatan & kepanitiaan
                     $permStmt = $pdo->prepare('
-                        INSERT IGNORE INTO admin_feature_permissions (admin_id, feature_key, can_view, can_edit) 
+                        INSERT IGNORE INTO admin_feature_permissions (admin_id, feature_key, can_view, can_edit)
                         VALUES (?, "kegiatan", 1, 1), (?, "kepanitiaan", 1, 1)
                     ');
                     $permStmt->execute([$adminId, $adminId]);
@@ -1229,15 +1391,9 @@ try {
                         'name' => $member['name'],
                         'email' => $panitiaEmail,
                         'is_super_admin' => 0,
-                        'must_change_password' => 0,
+                        'must_change_password' => 1,
                         'member_id' => $member['id']
                     ];
-                } else {
-                    // Pastikan izin minimal terpasang
-                    $pdo->prepare('
-                        INSERT IGNORE INTO admin_feature_permissions (admin_id, feature_key, can_view, can_edit) 
-                        VALUES (?, "kegiatan", 1, 1), (?, "kepanitiaan", 1, 1)
-                    ')->execute([$admin['id'], $admin['id']]);
                 }
             }
 
@@ -1252,6 +1408,7 @@ try {
                 VALUES (?, ?, ?, ?, ?)
             ');
             $sessStmt->execute([$token, $admin['id'], $expiresAt, $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '']);
+            $pdo->prepare('DELETE FROM admin_sessions WHERE expires_at <= NOW()')->execute();
 
             // Update last login
             $pdo->prepare('UPDATE admin_users SET last_login_at = NOW() WHERE id = ?')->execute([$admin['id']]);
@@ -1352,11 +1509,14 @@ try {
         // ==========================================
         case 'member-login':
             if ($method !== 'POST') jsonError('Method not allowed', 405);
+            $org = getActiveOrg($pdo);
+            $orgLabels = getOrgLabels($org);
+            $idLabel = getOrgLabel($orgLabels, 'student_id_label', 'NIM');
             $identifier = trim($input['identifier'] ?? '');
             $pin = trim($input['pin'] ?? '');
 
             if (!$identifier || !$pin) {
-                jsonError('Nomor Anggota / NIM / No HP dan PIN 6 digit wajib diisi');
+                jsonError("Nomor Anggota / {$idLabel} / No HP dan PIN 6 digit wajib diisi");
             }
 
             // Rate limit terpisah: 5 percobaan per identifier atau 25 per IP dalam 15 menit (hindari lockout massal Wi-Fi kampus)
@@ -1394,6 +1554,7 @@ try {
                     )
                 )
                   AND m.deleted_at IS NULL
+                  AND m.status = "active"
                 LIMIT 1
             ');
             $stmt->execute([$identifier, $identifier, $cleanDigits, $cleanDigits, $normPhone, $altPhone]);
@@ -1402,7 +1563,7 @@ try {
             if (!$member || !password_verify($pin, $member['pin_hash'] ?? '')) {
                 $pdo->prepare('INSERT INTO member_login_attempts (identifier, ip_address, success) VALUES (?, ?, 0)')
                     ->execute([$identifier, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
-                jsonError('Nomor Anggota, NIM, No. Telepon, atau PIN tidak valid', 401);
+                jsonError("Nomor Anggota, {$idLabel}, No. Telepon, atau PIN tidak valid", 401);
             }
 
             // Hapus log percobaan gagal
@@ -1416,6 +1577,8 @@ try {
                 VALUES (?, ?, ?, ?, ?)
             ');
             $sessStmt->execute([$sessionId, $member['id'], $expiresAt, $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '']);
+            // Housekeeping sesi kedaluwarsa agar tabel tidak membengkak
+            $pdo->prepare('DELETE FROM member_sessions WHERE expires_at <= NOW()')->execute();
 
             // Update last login
             $pdo->prepare('UPDATE members SET last_login_at = NOW() WHERE id = ?')->execute([$member['id']]);
@@ -1492,6 +1655,8 @@ try {
             if ($method !== 'POST') jsonError('Method not allowed', 405);
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
+            $orgLabels = getOrgLabels($org);
+            $idLabel = getOrgLabel($orgLabels, 'student_id_label', 'NIM');
 
             $name = trim($input['name'] ?? '');
             $nim = trim($input['nim'] ?? '');
@@ -1503,11 +1668,11 @@ try {
             $pin = trim($input['pin'] ?? '');
 
             if (!$name) jsonError('Nama lengkap wajib diisi');
-            if (!$nim) jsonError('NIM wajib diisi');
+            if (!$nim) jsonError("{$idLabel} wajib diisi");
             if (!$phone) jsonError('Nomor WhatsApp wajib diisi');
-            if (strlen($pin) < 6) jsonError('PIN pendaftaran minimal 6 digit');
+            if (strlen($pin) < 6 || !preg_match('/^\d+$/', $pin)) jsonError('PIN pendaftaran harus 6 digit angka');
 
-            // Cek apakah NIM sudah terdaftar di organisasi ini
+            // Cek apakah NIM/NIS sudah terdaftar di organisasi ini
             $chkNim = $pdo->prepare('
                 SELECT m.id, m.status FROM members m 
                 JOIN persons p ON p.id = m.person_id 
@@ -1517,9 +1682,9 @@ try {
             $existing = $chkNim->fetch();
             if ($existing) {
                 if ($existing['status'] === 'active') {
-                    jsonError('NIM ini sudah terdaftar sebagai anggota aktif. Silakan masuk menggunakan PIN Anda.', 400);
+                    jsonError("{$idLabel} ini sudah terdaftar sebagai anggota aktif. Silakan masuk menggunakan PIN Anda.", 400);
                 } else if ($existing['status'] === 'pending') {
-                    jsonError('Pendaftaran dengan NIM ini sudah pernah dikirim dan sedang menunggu konfirmasi pengurus.', 400);
+                    jsonError("Pendaftaran dengan {$idLabel} ini sudah pernah dikirim dan sedang menunggu konfirmasi pengurus.", 400);
                 }
             }
 
@@ -1582,18 +1747,27 @@ try {
             $form = $fStmt->fetch();
 
             if (!$form) {
-                // Inisialisasi formulir default dengan field wajib Nama Lengkap dan NIM
-                $insF = $pdo->prepare('INSERT INTO registration_forms (organization_id, title, description, is_open, closed_message, require_pin, created_at, updated_at) VALUES (?, "Formulir Pendaftaran Mahasiswa Baru", "Silakan isi formulir pendaftaran ini dengan data yang benar dan lengkap.", 1, "Pendaftaran saat ini telah ditutup oleh pengurus. Terima kasih atas partisipasi Anda.", 1, NOW(), NOW())');
-                $insF->execute([$orgId]);
+                $orgLabels = getOrgLabels($org);
+                $isSchool = ($orgLabels['education_level'] ?? 'university') === 'school';
+                $memberType = getOrgLabel($orgLabels, 'member_type_label', $isSchool ? 'Siswa' : 'Mahasiswa');
+                $idFull = getOrgLabel($orgLabels, 'student_id_full', $isSchool ? 'Nomor Induk Siswa (NIS / NISN)' : 'Nomor Induk Mahasiswa (NIM / NPM)');
+                $facultyLabel = getOrgLabel($orgLabels, 'faculty_label', $isSchool ? 'Jurusan' : 'Fakultas');
+                $majorLabel = getOrgLabel($orgLabels, 'major_label', $isSchool ? 'Kelas' : 'Program Studi');
+                $cardPhotoLabel = getOrgLabel($orgLabels, 'card_photo_label', $isSchool ? 'Kartu Pelajar' : 'KTM');
+                $formTitle = "Formulir Pendaftaran {$memberType} Baru";
+
+                // Inisialisasi formulir default dengan field wajib Nama Lengkap dan NIM/NIS
+                $insF = $pdo->prepare('INSERT INTO registration_forms (organization_id, title, description, is_open, closed_message, require_pin, created_at, updated_at) VALUES (?, ?, "Silakan isi formulir pendaftaran ini dengan data yang benar dan lengkap.", 1, "Pendaftaran saat ini telah ditutup oleh pengurus. Terima kasih atas partisipasi Anda.", 1, NOW(), NOW())');
+                $insF->execute([$orgId, $formTitle]);
                 $formId = (int)$pdo->lastInsertId();
 
                 $defaultFields = [
-                    ['full_name', 'Nama Lengkap', 'Tuliskan nama lengkap sesuai identitas mahasiswa', 'short_text', null, null, 1, 1, 1],
-                    ['nim', 'Nomor Induk Mahasiswa (NIM / NPM)', 'Tuliskan nomor induk mahasiswa yang aktif', 'short_text', null, null, 1, 1, 2],
+                    ['full_name', 'Nama Lengkap', 'Tuliskan nama lengkap sesuai identitas ' . strtolower($memberType), 'short_text', null, null, 1, 1, 1],
+                    ['nim', $idFull, 'Tuliskan ' . strtolower($idFull) . ' yang aktif', 'short_text', null, null, 1, 1, 2],
                     ['phone', 'Nomor WhatsApp Aktif', 'Nomor aktif untuk keperluan konfirmasi dan grup koordinasi', 'short_text', null, null, 1, 0, 3],
-                    ['email', 'Alamat Email Mahasiswa / Pribadi', 'Email aktif untuk menerima surat dan pengumuman', 'short_text', null, null, 0, 0, 4],
-                    ['major', 'Program Studi / Jurusan', 'Contoh: Sistem Informasi, Teknik Informatika, dsb.', 'short_text', null, null, 1, 0, 5],
-                    ['photo_or_file', 'Upload Berkas / Pas Foto / KTM', 'Unggah berkas foto KTM atau pas foto formal untuk arsip organisasi', 'file_upload', null, json_encode(['allowed_types' => ['image', 'pdf'], 'max_size_mb' => 5]), 1, 0, 6],
+                    ['email', "Alamat Email {$memberType} / Pribadi", 'Email aktif untuk menerima surat dan pengumuman', 'short_text', null, null, 0, 0, 4],
+                    ['major', "{$majorLabel} / {$facultyLabel}", $isSchool ? 'Contoh: X RPL 1, XI IPA 2, dsb.' : 'Contoh: Sistem Informasi, Teknik Informatika, dsb.', 'short_text', null, null, 1, 0, 5],
+                    ['photo_or_file', "Upload Berkas / Pas Foto / {$cardPhotoLabel}", "Unggah berkas foto {$cardPhotoLabel} atau pas foto formal untuk arsip organisasi", 'file_upload', null, json_encode(['allowed_types' => ['image', 'pdf'], 'max_size_mb' => 5]), 1, 0, 6],
                     ['reason', 'Alasan & Motivasi Bergabung', 'Tuliskan motivasi atau minat Anda bergabung dalam organisasi', 'paragraph', null, null, 0, 0, 7]
                 ];
                 $insField = $pdo->prepare('INSERT INTO registration_form_fields (form_id, field_key, label, description, field_type, options, file_config, is_required, is_system, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
@@ -1638,11 +1812,19 @@ try {
             requireAdminPermission($pdo, $admin, 'anggota');
             $orgId = (int)$admin['organization_id'];
 
+            $orgStmt = $pdo->prepare('SELECT labels FROM organizations WHERE id = ? LIMIT 1');
+            $orgStmt->execute([$orgId]);
+            $orgRow = $orgStmt->fetch() ?: ['labels' => '{}'];
+            $orgLabels = getOrgLabels($orgRow);
+            $isSchool = ($orgLabels['education_level'] ?? 'university') === 'school';
+            $memberType = getOrgLabel($orgLabels, 'member_type_label', $isSchool ? 'Siswa' : 'Mahasiswa');
+            $idFull = getOrgLabel($orgLabels, 'student_id_full', $isSchool ? 'Nomor Induk Siswa (NIS / NISN)' : 'Nomor Induk Mahasiswa (NIM / NPM)');
+
             $fStmt = $pdo->prepare('SELECT id FROM registration_forms WHERE organization_id = ? ORDER BY id DESC LIMIT 1');
             $fStmt->execute([$orgId]);
             $form = $fStmt->fetch();
 
-            $title = trim($input['title'] ?? 'Formulir Pendaftaran Mahasiswa Baru');
+            $title = trim($input['title'] ?? "Formulir Pendaftaran {$memberType} Baru");
             $desc = trim($input['description'] ?? '');
             $isOpen = isset($input['is_open']) ? ($input['is_open'] ? 1 : 0) : 1;
             $closedMsg = trim($input['closed_message'] ?? 'Pendaftaran saat ini telah ditutup oleh pengurus. Terima kasih atas partisipasi Anda.');
@@ -1673,7 +1855,7 @@ try {
                     $cleanFields[] = [
                         'field_key' => 'full_name',
                         'label' => 'Nama Lengkap',
-                        'description' => 'Tuliskan nama lengkap sesuai identitas mahasiswa',
+                        'description' => 'Tuliskan nama lengkap sesuai identitas ' . strtolower($memberType),
                         'field_type' => 'short_text',
                         'options' => null,
                         'file_config' => null,
@@ -1685,8 +1867,8 @@ try {
                 if (!$hasNim) {
                     $cleanFields[] = [
                         'field_key' => 'nim',
-                        'label' => 'Nomor Induk Mahasiswa (NIM / NPM)',
-                        'description' => 'Tuliskan nomor induk mahasiswa yang aktif',
+                        'label' => $idFull,
+                        'description' => 'Tuliskan ' . strtolower($idFull) . ' yang aktif',
                         'field_type' => 'short_text',
                         'options' => null,
                         'file_config' => null,
@@ -1767,6 +1949,9 @@ try {
 
         case 'submit-registration':
             if ($method !== 'POST') jsonError('Method not allowed', 405);
+            if (!rateLimitAllow('register:' . clientIp(), 8, 600)) {
+                jsonError('Terlalu banyak percobaan pendaftaran. Silakan coba lagi nanti.', 429);
+            }
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
 
@@ -1793,19 +1978,35 @@ try {
             $email = trim($answers['email'] ?? $input['email'] ?? '');
             $pin = trim($input['pin'] ?? '');
 
-            if (!$fullName) jsonError('Nama lengkap wajib diisi');
-            if (!$nim) jsonError('Nomor Induk Mahasiswa (NIM) wajib diisi');
+            $orgLabels = getOrgLabels($org);
+            $idLabel = getOrgLabel($orgLabels, 'student_id_label', 'NIM');
+            $idFull = getOrgLabel($orgLabels, 'student_id_full', 'Nomor Induk Mahasiswa (NIM)');
 
-            // Cek apakah NIM sudah terdaftar
+            if (!$fullName) jsonError('Nama lengkap wajib diisi');
+            if (!$nim) jsonError("{$idFull} wajib diisi");
+
+            // Cek apakah NIM/NIS sudah terdaftar
             $chkNim = $pdo->prepare('SELECT id, status FROM registration_submissions WHERE organization_id = ? AND nim = ?');
             $chkNim->execute([$orgId, $nim]);
             $existing = $chkNim->fetch();
             if ($existing) {
                 if ($existing['status'] === 'approved') {
-                    jsonError('NIM ini sudah terdaftar dan diterima sebagai anggota.', 400);
+                    jsonError("{$idLabel} ini sudah terdaftar dan diterima sebagai anggota.", 400);
                 } else if ($existing['status'] === 'pending') {
-                    jsonError('Pendaftaran dengan NIM ini sudah pernah dikirim dan sedang menunggu konfirmasi pengurus.', 400);
+                    jsonError("Pendaftaran dengan {$idLabel} ini sudah pernah dikirim dan sedang menunggu konfirmasi pengurus.", 400);
                 }
+            }
+
+            // Cek juga duplikat NIM ke anggota yang sudah ada (mencegah identitas ganda)
+            $chkMemNim = $pdo->prepare('
+                SELECT m.id FROM members m
+                JOIN persons p ON p.id = m.person_id
+                WHERE m.organization_id = ? AND p.nim = ? AND m.deleted_at IS NULL
+                LIMIT 1
+            ');
+            $chkMemNim->execute([$orgId, $nim]);
+            if ($chkMemNim->fetch()) {
+                jsonError("{$idLabel} ini sudah terdaftar sebagai anggota organisasi.", 400);
             }
 
             // Validasi field wajib lainnya
@@ -1888,7 +2089,8 @@ try {
             if (!empty($form['require_pin']) && !preg_match('/^\d{6}$/', $pin)) {
                 jsonError('PIN keamanan 6 digit angka wajib diisi');
             }
-            $pinToUse = preg_match('/^\d{6}$/', $pin) ? $pin : (string)random_int(100000, 999999);
+            $pinGenerated = !preg_match('/^\d{6}$/', $pin);
+            $pinToUse = $pinGenerated ? (string)random_int(100000, 999999) : $pin;
             $pinHash = password_hash($pinToUse, PASSWORD_BCRYPT);
             $insMember = $pdo->prepare('
                 INSERT INTO members (organization_id, person_id, member_number, pin_hash, status, is_first_login, reviewer_notes, created_at, updated_at)
@@ -1900,6 +2102,7 @@ try {
             $pdo->prepare('UPDATE registration_submissions SET member_id = ?, person_id = ? WHERE id = ?')
                 ->execute([$memberId, $personId, $submissionId]);
 
+            $memberTypeLower = strtolower(getOrgLabel($orgLabels, 'member_type_label', 'Mahasiswa'));
             // In-app notifikasi ke semua admin aktif
             $pdo->prepare('
                 INSERT INTO notifications (organization_id, target_type, target_id, title, body, type, entity_type, entity_id, action_url, is_read, sent_at, created_by_type)
@@ -1907,7 +2110,7 @@ try {
             ')->execute([
                 $orgId,
                 "Pendaftar Baru: {$fullName}",
-                "{$fullName} ({$nim}) telah mengirimkan formulir pendaftaran mahasiswa baru.",
+                "{$fullName} ({$nim}) telah mengirimkan formulir pendaftaran {$memberTypeLower} baru.",
                 $submissionId
             ]);
 
@@ -1915,7 +2118,9 @@ try {
                 'success' => true,
                 'message' => 'Tanggapan Anda telah direkam. Terima kasih telah mendaftar!',
                 'reg_number' => $memberNumber,
-                'submission_id' => $submissionId
+                'submission_id' => $submissionId,
+                // PIN dibuat server saat formulir tidak mewajibkan PIN — sampaikan sekali ke pendaftar
+                'generated_pin' => $pinGenerated ? $pinToUse : null
             ]);
             break;
 
@@ -2022,6 +2227,7 @@ try {
                 ->execute([$status, $notes, $subId]);
 
             // Jika ada member_id, sinkronkan status akun anggotanya
+            $generatedPinForAdmin = null;
             if (!empty($sub['member_id'])) {
                 $memStatus = ($status === 'approved') ? 'active' : (($status === 'rejected') ? 'inactive' : 'pending');
                 $pdo->prepare('UPDATE members SET status = ?, updated_at = NOW() WHERE id = ?')
@@ -2029,7 +2235,7 @@ try {
             } else if ($status === 'approved') {
                 // Buat person & member baru secara otomatis jika pendaftaran disetujui
                 $nim = $sub['nim'] ?? '';
-                $fullName = $sub['full_name'] ?? 'Mahasiswa';
+                $fullName = $sub['full_name'] ?? 'Anggota';
                 $phone = normalizePhoneNumber($sub['phone'] ?? '');
                 $email = $sub['email'] ?? '';
 
@@ -2046,6 +2252,7 @@ try {
 
                 $memberNumber = 'REG-' . str_pad((string)$subId, 4, '0', STR_PAD_LEFT);
                 $randomPin = (string)random_int(100000, 999999);
+                $generatedPinForAdmin = $randomPin; // sampaikan ke admin agar bisa diteruskan ke anggota baru
                 $pinHash = password_hash($randomPin, PASSWORD_BCRYPT);
                 $insMember = $pdo->prepare('INSERT INTO members (organization_id, person_id, member_number, pin_hash, status, is_first_login, reviewer_notes, created_at, updated_at) VALUES (?, ?, ?, ?, "active", 1, "Disetujui dari Pendaftaran", NOW(), NOW())');
                 $insMember->execute([$orgId, $personId, $memberNumber, $pinHash]);
@@ -2055,7 +2262,12 @@ try {
                     ->execute([$newMemberId, $personId, $subId]);
             }
 
-            jsonResponse(['success' => true, 'message' => 'Status pendaftaran berhasil diperbarui']);
+            jsonResponse([
+                'success' => true,
+                'message' => 'Status pendaftaran berhasil diperbarui',
+                // PIN awal anggota baru (hanya muncul sekali saat auto-create; admin wajib sampaikan ke anggota)
+                'new_member_pin' => $generatedPinForAdmin
+            ]);
             break;
 
         case 'admin-delete-submission':
@@ -2094,6 +2306,11 @@ try {
             requireAdminPermission($pdo, $admin, 'anggota');
             $orgId = (int)$admin['organization_id'];
 
+            $orgRowStmt = $pdo->prepare('SELECT labels FROM organizations WHERE id = ? LIMIT 1');
+            $orgRowStmt->execute([$orgId]);
+            $orgLabels = getOrgLabels($orgRowStmt->fetch() ?: ['labels' => '{}']);
+            $idLabel = getOrgLabel($orgLabels, 'student_id_label', 'NIM');
+
             $subStmt = $pdo->prepare('SELECT * FROM registration_submissions WHERE organization_id = ? ORDER BY id ASC');
             $subStmt->execute([$orgId]);
             $submissions = $subStmt->fetchAll();
@@ -2103,14 +2320,14 @@ try {
             $fields = $fldStmt->fetchAll();
 
             header('Content-Type: text/csv; charset=UTF-8');
-            header('Content-Disposition: attachment; filename="pendaftar_mahasiswa_' . date('Y-m-d_His') . '.csv"');
+            header('Content-Disposition: attachment; filename="pendaftar_' . date('Y-m-d_His') . '.csv"');
             header('Pragma: no-cache');
             header('Expires: 0');
 
             $output = fopen('php://output', 'w');
             fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
-            $headers = ['No', 'ID Registrasi', 'Waktu Pendaftaran', 'NIM', 'Nama Lengkap', 'No. WhatsApp', 'Email', 'Status'];
+            $headers = ['No', 'ID Registrasi', 'Waktu Pendaftaran', $idLabel, 'Nama Lengkap', 'No. WhatsApp', 'Email', 'Status'];
             foreach ($fields as $f) {
                 if ($f['field_key'] !== 'full_name' && $f['field_key'] !== 'nim' && $f['field_key'] !== 'phone' && $f['field_key'] !== 'email') {
                     $headers[] = $f['label'];
@@ -2359,7 +2576,6 @@ try {
                     'payment_gateway_client_key' => $orgData['payment_gateway_client_key'] ?? '',
                     'payment_gateway_mode' => $orgData['payment_gateway_mode'] ?? 'sandbox',
                     'wa_business_provider' => $orgData['wa_business_provider'] ?? 'fonnte',
-                    'wa_business_sender' => $orgData['wa_business_sender'] ?? '',
                     'whatsapp_admin' => $orgData['whatsapp_admin'] ?: ($orgData['whatsapp'] ?? ''),
                     'manual_qris_image' => $orgData['manual_qris_image'] ?? '',
                     'bank_info' => $orgData['bank_info'] ?? ''
@@ -2387,6 +2603,15 @@ try {
             if ($bill['status'] === 'lunas') jsonError('Tagihan sudah lunas');
             if ($bill['status'] === 'menunggu_konfirmasi') jsonError('Bukti pembayaran sudah dikirim dan sedang menunggu verifikasi bendahara');
 
+            // Mode WhatsApp Biasa: bukti bayar dikirim langsung ke chat pengurus, tanpa unggah di aplikasi
+            $pmSt = $pdo->prepare('SELECT payment_mode, payment_gateway_enabled FROM organizations WHERE id = ?');
+            $pmSt->execute([$orgId]);
+            $pmRow = $pmSt->fetch() ?: [];
+            $effMode = $pmRow['payment_mode'] ?? (!empty($pmRow['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
+            if ($effMode === 'wa_biasa') {
+                jsonError('Pada mode WhatsApp Biasa, kirim foto bukti transfer langsung ke chat WhatsApp pengurus. Unggahan bukti di aplikasi dinonaktifkan.', 403);
+            }
+
             $proofPath = '';
             if (!empty($_FILES['proof_file']) && $_FILES['proof_file']['error'] === UPLOAD_ERR_OK) {
                 $file = $_FILES['proof_file'];
@@ -2409,8 +2634,8 @@ try {
 
             if (!$proofPath) jsonError('Bukti transfer wajib dilampirkan');
 
-            $amountPaid = (float)($_POST['amount_paid'] ?? $input['amount_paid'] ?? $bill['amount']);
-            if ($amountPaid <= 0) $amountPaid = (float)$bill['amount'];
+            // Nominal selalu mengikuti tagihan agar pembukuan tidak bisa dimanipulasi klien
+            $amountPaid = (float)$bill['amount'];
             $paymentMethod = trim($_POST['payment_method'] ?? $input['payment_method'] ?? 'Transfer Bank / QRIS');
             $notes = trim($_POST['notes'] ?? $input['notes'] ?? '');
 
@@ -3316,6 +3541,14 @@ try {
                 }
             }
 
+            $orgRowStmt = $pdo->prepare('SELECT labels FROM organizations WHERE id = ? LIMIT 1');
+            $orgRowStmt->execute([$orgId]);
+            $orgLabels = getOrgLabels($orgRowStmt->fetch() ?: ['labels' => '{}']);
+            $idLabel = getOrgLabel($orgLabels, 'student_id_label', 'NIM');
+            $facultyLabel = getOrgLabel($orgLabels, 'faculty_label', 'Fakultas');
+            $majorLabel = getOrgLabel($orgLabels, 'major_label', 'Program Studi');
+            $batchLabel = getOrgLabel($orgLabels, 'batch_label', 'Angkatan');
+
             header('Content-Type: text/csv; charset=UTF-8');
             header('Content-Disposition: attachment; filename="data_anggota_' . date('Y-m-d_His') . '.csv"');
             header('Pragma: no-cache');
@@ -3328,13 +3561,13 @@ try {
                 'No',
                 'Nomor Anggota',
                 'Nama Lengkap',
-                'NIM',
+                $idLabel,
                 'Status',
                 'Jabatan',
                 'Divisi',
-                'Fakultas',
-                'Program Studi',
-                'Angkatan',
+                $facultyLabel,
+                $majorLabel,
+                $batchLabel,
                 'No. WhatsApp',
                 'Email',
                 'Kartu RFID/NFC',
@@ -3493,7 +3726,7 @@ try {
                 $date = trim($input['date'] ?? date('Y-m-d'));
                 $type = trim($input['type'] ?? 'gratis');
                 $categoryType = trim($input['category_type'] ?? 'kegiatan');
-                if (!in_array($categoryType, ['proker', 'kegiatan'], true)) $categoryType = 'kegiatan';
+                if (!in_array($categoryType, ['proker', 'kegiatan', 'internal'], true)) $categoryType = 'kegiatan';
                 $price = (int)($input['price'] ?? 0);
                 $capacity = isset($input['capacity']) && $input['capacity'] !== '' && (int)$input['capacity'] > 0 ? (int)$input['capacity'] : null;
                 $requireApproval = !empty($input['require_approval']) ? 1 : 0;
@@ -3592,7 +3825,7 @@ try {
                 $fields[] = 'registration_deadline = ?';
                 $params[] = !empty($input['registration_deadline']) ? trim((string)$input['registration_deadline']) : null;
             }
-            if ($categoryType !== null && in_array($categoryType, ['proker', 'kegiatan'], true)) {
+            if ($categoryType !== null && in_array($categoryType, ['proker', 'kegiatan', 'internal'], true)) {
                 $fields[] = 'category_type = ?';
                 $params[] = $categoryType;
             }
@@ -4014,6 +4247,12 @@ try {
             $orgStmt = $pdo->prepare('SELECT payment_mode, payment_gateway_enabled, payment_gateway_provider, payment_gateway_server_key, payment_gateway_client_key, payment_gateway_mode, wa_business_provider, wa_business_api_key, wa_business_sender, whatsapp_admin, manual_qris_image, bank_info FROM organizations WHERE id = ?');
             $orgStmt->execute([$orgId]);
             $treasury = $orgStmt->fetch() ?: [];
+            $hasGatewayKey = !empty($treasury['payment_gateway_server_key']);
+            $hasWaKey = !empty($treasury['wa_business_api_key']);
+            $treasury['payment_gateway_server_key'] = $hasGatewayKey ? '••••••••' : '';
+            $treasury['wa_business_api_key'] = $hasWaKey ? '••••••••' : '';
+            $treasury['has_gateway_server_key'] = $hasGatewayKey;
+            $treasury['has_wa_api_key'] = $hasWaKey;
 
             jsonResponse([
                 'bills' => $bills->fetchAll(), 
@@ -4245,7 +4484,7 @@ try {
                     ? (string)($currSecrets['wa_business_api_key'] ?? '')
                     : $rawWaKey;
                 $waSender = trim($input['wa_business_sender'] ?? '');
-                $waAdmin = normalizePhoneNumber($input['whatsapp_admin'] ?? '');
+                $waAdmin = normalizeWaPhone($input['whatsapp_admin'] ?? '');
                 $qrisImg = sanitizeLocalUploadPath($input['manual_qris_image'] ?? '', ['payments']) ?? '';
                 $bankInfo = trim($input['bank_info'] ?? '');
 
@@ -4917,7 +5156,7 @@ try {
                 
                 sendWaBusinessNotification($org, $order['buyer_phone'], $waMsg);
             } else {
-                $buyerPhoneClean = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $order['buyer_phone']));
+                $buyerPhoneClean = normalizeWaPhone($order['buyer_phone']);
                 $waMsg = "Konfirmasi Pembayaran Lunas\n\n"
                     . "Halo *" . $order['buyer_name'] . "*!\n"
                     . "Pesanan merchandise Anda *" . ($order['order_code'] ?: ('#' . $order['id'])) . "* telah kami verifikasi dan *LUNAS*.\n\n"
@@ -5014,6 +5253,9 @@ try {
             break;
 
         case 'store-checkout':
+            if (!rateLimitAllow('checkout:' . clientIp(), 10, 300)) {
+                jsonError('Terlalu banyak pesanan dari jaringan ini. Silakan coba lagi beberapa menit.', 429);
+            }
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
 
@@ -5158,7 +5400,7 @@ try {
             $paymentMode = $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
             $gwEnabled = ($paymentMode === 'gateway');
             $adminWa = $org['whatsapp_admin'] ?: ($org['whatsapp'] ?: '6281234567890');
-            $cleanWa = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWa));
+            $cleanWa = normalizeWaPhone($adminWa);
 
             $itemsText = '';
             foreach ($validatedItems as $vi) {
@@ -5176,7 +5418,7 @@ try {
                 . ($notes ? "• Catatan: {$notes}\n" : "") . "\n"
                 . "Rincian Barang:\n{$itemsText}\n"
                 . "Total Tagihan: Rp " . number_format($total, 0, ',', '.') . "\n\n"
-                . "Mohon informasi nomor rekening / QRIS untuk pembayaran resmi. Terima kasih!";
+                . "Saya akan segera melakukan transfer dan melampirkan foto bukti pembayaran di chat ini. Mohon konfirmasi setelah pembayaran diterima. Terima kasih!";
 
             $waUrl = "https://api.whatsapp.com/send?phone={$cleanWa}&text=" . rawurlencode($waMessage);
 
@@ -5196,12 +5438,95 @@ try {
             ]);
             break;
 
+        case 'payment-gateway-qris':
+            if ($method !== 'POST') jsonError('Method not allowed', 405);
+            $org = getActiveOrg($pdo);
+            $orgId = (int)$org['id'];
+            $txType = trim((string)($input['type'] ?? 'order'));
+            $orderId = (int)($input['order_id'] ?? 0);
+            $orderCode = trim((string)($input['order_code'] ?? $input['registration_code'] ?? ''));
+            $phone = (string)($input['phone'] ?? '');
+            $forceNew = !empty($input['force_new']);
+            if (!$orderId && !$orderCode) jsonError('ID atau kode transaksi diperlukan', 400);
+
+            $driver = GatewayDriver::make($org);
+
+            if ($txType === 'event' || str_starts_with(strtoupper($orderCode), 'EVT-')) {
+                $st = $orderCode !== ''
+                    ? $pdo->prepare('SELECT ep.*, e.title as event_title, COALESCE(p.full_name, ep.external_name) as buyer_name, COALESCE(p.email, ep.external_email) as buyer_email, COALESCE(p.phone, ep.external_phone) as buyer_phone FROM event_participants ep JOIN events e ON e.id = ep.event_id LEFT JOIN members m ON m.id = ep.member_id LEFT JOIN persons p ON p.id = m.person_id WHERE ep.registration_code = ? AND ep.organization_id = ?')
+                    : $pdo->prepare('SELECT ep.*, e.title as event_title, COALESCE(p.full_name, ep.external_name) as buyer_name, COALESCE(p.email, ep.external_email) as buyer_email, COALESCE(p.phone, ep.external_phone) as buyer_phone FROM event_participants ep JOIN events e ON e.id = ep.event_id LEFT JOIN members m ON m.id = ep.member_id LEFT JOIN persons p ON p.id = m.person_id WHERE ep.id = ? AND ep.organization_id = ?');
+                $st->execute([$orderCode !== '' ? $orderCode : $orderId, $orgId]);
+                $ep = $st->fetch();
+                if (!$ep) jsonError('Pendaftaran event tidak ditemukan', 404);
+                if ($ep['payment_status'] === 'lunas' || $ep['payment_status'] === 'gratis') {
+                    jsonResponse(['success' => true, 'already_paid' => true, 'receipt_no' => $ep['receipt_no'], 'message' => 'Pembayaran sudah lunas']);
+                }
+
+                // Verifikasi kepemilikan (member login atau kecocokan nomor WA pendaftar)
+                $activeMember = getActiveMember($pdo);
+                if (!empty($ep['member_id'])) {
+                    if (!$activeMember || (int)$activeMember['id'] !== (int)$ep['member_id']) {
+                        jsonError('Akses ditolak: Silakan login dengan akun anggota yang mendaftar', 403);
+                    }
+                } else {
+                    if (!rateLimitAllow('evqris:' . clientIp() . ':' . (int)$ep['id'], 10, 300)) {
+                        jsonError('Terlalu banyak percobaan verifikasi. Silakan coba lagi beberapa menit.', 429);
+                    }
+                    $cleanSaved = preg_replace('/[^0-9]/', '', (string)($ep['buyer_phone'] ?? ''));
+                    $cleanProv = preg_replace('/[^0-9]/', '', $phone);
+                    if (strlen($cleanSaved) >= 4 && strlen($cleanProv) >= 4 && substr($cleanSaved, -4) !== substr($cleanProv, -4)) {
+                        jsonError('Verifikasi nomor WhatsApp tidak sesuai', 403);
+                    }
+                }
+
+                if ($driver->getProvider() === 'doku') {
+                    jsonError('Gunakan DOKU Checkout untuk pembayaran ini.', 502, ['fallback_snap' => true, 'provider' => 'doku']);
+                }
+                $qris = $driver->createMidtransQris([
+                    'id' => $ep['id'],
+                    'order_code' => $ep['registration_code'],
+                    'total' => (float)$ep['amount'],
+                    'buyer_name' => $ep['buyer_name'] ?: 'Peserta Event',
+                    'buyer_email' => $ep['buyer_email'] ?: 'peserta@ormawa.local',
+                    'buyer_phone' => $ep['buyer_phone'] ?: ''
+                ], $forceNew);
+                if (!empty($qris['error'])) {
+                    jsonError($qris['error'], 502, !empty($qris['fallback_snap']) ? ['fallback_snap' => true] : []);
+                }
+                jsonResponse(array_merge(['success' => true], $qris));
+            }
+
+            $st = $orderCode !== ''
+                ? $pdo->prepare('SELECT * FROM orders WHERE order_code = ? AND organization_id = ?')
+                : $pdo->prepare('SELECT * FROM orders WHERE id = ? AND organization_id = ?');
+            $st->execute([$orderCode !== '' ? $orderCode : $orderId, $orgId]);
+            $order = $st->fetch();
+            if (!$order) jsonError('Pesanan tidak ditemukan', 404);
+            verifyOrderAccess($pdo, $order, $phone, $orderCode !== '');
+            if (in_array($order['status'], ['dibayar', 'diproses', 'dikirim', 'selesai'], true)) {
+                jsonResponse(['success' => true, 'already_paid' => true, 'receipt_no' => $order['receipt_no'], 'message' => 'Pesanan sudah dibayar']);
+            }
+            if ($order['status'] === 'dibatalkan') {
+                jsonError('Pesanan ini sudah dibatalkan', 400);
+            }
+            if ($driver->getProvider() === 'doku') {
+                jsonError('Gunakan DOKU Checkout untuk pembayaran ini.', 502, ['fallback_snap' => true, 'provider' => 'doku']);
+            }
+
+            $qris = $driver->createMidtransQris($order, $forceNew);
+            if (!empty($qris['error'])) {
+                jsonError($qris['error'], 502, !empty($qris['fallback_snap']) ? ['fallback_snap' => true] : []);
+            }
+            jsonResponse(array_merge(['success' => true], $qris));
+            break;
+
         case 'payment-gateway-token':
             $org = getActiveOrg($pdo);
             $txType = trim((string)($input['type'] ?? 'order')); // 'order' or 'event'
             $orderId = (int)($input['order_id'] ?? 0);
             $orderCode = trim((string)($input['order_code'] ?? $input['registration_code'] ?? ''));
             $phone = (string)($input['phone'] ?? '');
+            $forceNew = !empty($input['force_new']);
             if (!$orderId && !$orderCode) jsonError('ID atau kode transaksi diperlukan', 400);
 
             if ($txType === 'event' || str_starts_with(strtoupper($orderCode), 'EVT-')) {
@@ -5238,6 +5563,9 @@ try {
                         jsonError('Akses ditolak: Silakan login dengan akun anggota yang mendaftar', 403);
                     }
                 } else {
+                    if (!rateLimitAllow('evtoken:' . clientIp() . ':' . (int)$ep['id'], 10, 300)) {
+                        jsonError('Terlalu banyak percobaan verifikasi. Silakan coba lagi beberapa menit.', 429);
+                    }
                     $cleanSaved = preg_replace('/[^0-9]/', '', (string)($ep['buyer_phone'] ?? ''));
                     $cleanProv = preg_replace('/[^0-9]/', '', $phone);
                     if (strlen($cleanSaved) >= 4 && strlen($cleanProv) >= 4 && substr($cleanSaved, -4) !== substr($cleanProv, -4)) {
@@ -5261,7 +5589,14 @@ try {
                 ]];
                 $driver = GatewayDriver::make($org);
                 $txData = $driver->createTransaction($gwOrder, $gwItems);
-                jsonResponse(array_merge(['success' => true], $txData));
+                if (!empty($txData['error'])) {
+                    jsonError((string)$txData['error'], 502, $txData);
+                }
+                jsonResponse(array_merge([
+                    'success' => true,
+                    'client_key' => $driver->getClientKey(),
+                    'gateway_mode' => $driver->getMode()
+                ], $txData));
             }
 
             if ($orderCode !== '') {
@@ -5282,7 +5617,187 @@ try {
 
             $driver = GatewayDriver::make($org);
             $txData = $driver->createTransaction($order, $items);
-            jsonResponse(array_merge(['success' => true], $txData));
+            if (!empty($txData['error'])) {
+                jsonError((string)$txData['error'], 502, $txData);
+            }
+            jsonResponse(array_merge([
+                'success' => true,
+                'client_key' => $driver->getClientKey(),
+                'gateway_mode' => $driver->getMode()
+            ], $txData));
+            break;
+
+        case 'payment-gateway-check-status':
+            if ($method !== 'POST') jsonError('Method not allowed', 405);
+            $org = getActiveOrg($pdo);
+            $orgId = (int)$org['id'];
+            $txType = trim((string)($input['type'] ?? ''));
+            $regCode = trim((string)($input['registration_code'] ?? $input['order_code'] ?? ''));
+            $midtransOrderId = trim((string)($input['midtrans_order_id'] ?? '')) ?: $regCode;
+            if ($regCode === '') jsonError('Kode transaksi diperlukan', 400);
+
+            // Cegah replay: midtrans_order_id harus milik transaksi ini (order_code / registration_code,
+            // opsional dengan suffix '-Q...' yang dibuat GatewayDriver), bukan transaksi lain.
+            $idOk = ($midtransOrderId === $regCode)
+                || (str_starts_with($midtransOrderId, $regCode . '-Q')
+                    && preg_match('/-Q\d{4,8}$/', $midtransOrderId));
+            if (!$idOk) {
+                jsonError('ID transaksi gateway tidak sesuai dengan kode pesanan ini', 400);
+            }
+
+            $driver = GatewayDriver::make($org);
+            $provider = $driver->getProvider();
+            $providerLabel = $provider === 'doku' ? 'DOKU' : ucfirst($provider);
+            if (!in_array($provider, ['midtrans', 'doku'], true)) {
+                jsonError('Sinkronisasi status langsung saat ini hanya mendukung Midtrans dan DOKU', 400);
+            }
+
+            $isEvent = ($txType === 'event') || str_starts_with(strtoupper($regCode), 'EVT-');
+            if ($isEvent) {
+                $epStmt = $pdo->prepare('
+                    SELECT ep.*, e.title as event_title, COALESCE(p.full_name, ep.external_name) as participant_name,
+                           COALESCE(p.phone, ep.external_phone) as participant_phone
+                    FROM event_participants ep
+                    JOIN events e ON e.id = ep.event_id
+                    LEFT JOIN members m ON m.id = ep.member_id
+                    LEFT JOIN persons p ON p.id = m.person_id
+                    WHERE ep.registration_code = ? AND ep.organization_id = ?
+                ');
+                $epStmt->execute([$regCode, $orgId]);
+                $ep = $epStmt->fetch();
+                if (!$ep) jsonError('Pendaftaran event tidak ditemukan', 404);
+
+                if ($ep['payment_status'] === 'lunas' || $ep['payment_status'] === 'gratis') {
+                    jsonResponse(['success' => true, 'settled' => true, 'payment_status' => $ep['payment_status'], 'receipt_no' => $ep['receipt_no'], 'message' => 'Pembayaran sudah lunas.']);
+                }
+
+                $statusData = $driver->checkTransactionStatus($midtransOrderId);
+                if (!empty($statusData['error'])) {
+                    jsonError('Gagal memeriksa status ' . $providerLabel . ': ' . $statusData['error'], 502);
+                }
+
+                $txStatus = strtolower(trim((string)($statusData['transaction_status'] ?? $statusData['transaction']['status'] ?? '')));
+                if ($driver->isPaymentSettled($statusData)) {
+                    $paidAmount = $driver->extractPaidAmount($statusData);
+                    if (abs($paidAmount - (float)$ep['amount']) >= 1.0) {
+                        jsonError('Nominal transaksi ' . $providerLabel . ' tidak sesuai dengan biaya tiket', 400);
+                    }
+
+                    $receiptNo = $ep['receipt_no'] ?: generateReceiptNo($orgId, $pdo);
+                    $pdo->prepare('
+                        UPDATE event_participants
+                        SET status = "disetujui", payment_status = "lunas", payment_method = "gateway",
+                            proof_path = "GATEWAY_VERIFIED", receipt_no = ?, paid_at = COALESCE(paid_at, NOW())
+                        WHERE id = ?
+                    ')->execute([$receiptNo, (int)$ep['id']]);
+
+                    $chkFin = $pdo->prepare('SELECT id FROM finances WHERE event_participant_id = ? AND organization_id = ? LIMIT 1');
+                    $chkFin->execute([(int)$ep['id'], $orgId]);
+                    if (!$chkFin->fetch()) {
+                        $txTitle = 'Tiket Event: ' . $ep['event_title'] . ' (' . ($ep['participant_name'] ?: $ep['registration_code']) . ')';
+                        $txDesc = 'Pembayaran Tiket Event Lunas via QRIS Midtrans [Kode: ' . $ep['registration_code'] . ' | Kwitansi: ' . $receiptNo . ']';
+                        $pdo->prepare('
+                            INSERT INTO finances (organization_id, transaction_type, title, category, amount, transaction_date, proof_path, description, event_id, event_participant_id, status)
+                            VALUES (?, "income", ?, "Tiket Event", ?, CURDATE(), "GATEWAY_VERIFIED", ?, ?, ?, "verified")
+                        ')->execute([$orgId, $txTitle, $ep['amount'], $txDesc, $ep['event_id'], (int)$ep['id']]);
+                    }
+
+                    if (!empty($ep['member_id'])) {
+                        notifyMember(
+                            $pdo, $orgId, (int)$ep['member_id'],
+                            'Tiket Event Aktif: ' . $ep['event_title'],
+                            'Pembayaran tiket event #' . $ep['registration_code'] . ' lunas via QRIS. QR Tiket Anda kini aktif.',
+                            'success', 'event', (int)$ep['event_id'], '#/kegiatan/tiket/' . $ep['registration_code'], 'system', null
+                        );
+                    }
+
+                    jsonResponse([
+                        'success' => true,
+                        'settled' => true,
+                        'transaction_status' => $txStatus,
+                        'payment_status' => 'lunas',
+                        'receipt_no' => $receiptNo,
+                        'message' => 'Pembayaran QRIS terkonfirmasi lunas! QR Tiket kini aktif.'
+                    ]);
+                }
+
+                jsonResponse([
+                    'success' => true,
+                    'settled' => false,
+                    'transaction_status' => $txStatus ?: ($statusData['status_message'] ?? 'pending'),
+                    'payment_status' => $ep['payment_status'],
+                    'message' => 'Status QRIS saat ini: ' . ($txStatus ?: 'menunggu pembayaran')
+                ]);
+            }
+
+            // Order Market (ORD-...)
+            $ordStmt = $pdo->prepare('SELECT * FROM orders WHERE order_code = ? AND organization_id = ?');
+            $ordStmt->execute([$regCode, $orgId]);
+            $order = $ordStmt->fetch();
+            if (!$order) jsonError('Pesanan tidak ditemukan', 404);
+
+            if (in_array($order['status'], ['dibayar', 'diproses', 'dikirim', 'selesai'], true)) {
+                jsonResponse([
+                    'success' => true,
+                    'settled' => true,
+                    'order_status' => $order['status'],
+                    'receipt_no' => $order['receipt_no'],
+                    'message' => 'Pembayaran pesanan sudah lunas.'
+                ]);
+            }
+
+            $statusData = $driver->checkTransactionStatus($regCode);
+            if (!empty($statusData['error'])) {
+                jsonError('Gagal memeriksa status ' . $providerLabel . ': ' . $statusData['error'], 502);
+            }
+
+            $txStatus = strtolower(trim((string)($statusData['transaction_status'] ?? $statusData['transaction']['status'] ?? '')));
+            if ($driver->isPaymentSettled($statusData)) {
+                $paidAmount = $driver->extractPaidAmount($statusData);
+                if (abs($paidAmount - (float)$order['total']) >= 1.0) {
+                    jsonError('Nominal pembayaran tidak sesuai dengan total pesanan', 400);
+                }
+
+                $receiptNo = $order['receipt_no'] ?: generateReceiptNo($orgId, $pdo);
+                $pmLabel = $provider === 'doku' ? 'DOKU Checkout' : 'QRIS (Midtrans)';
+                $pdo->prepare('UPDATE orders SET status = "dibayar", payment_method = ?, proof_path = "GATEWAY_VERIFIED", receipt_no = ?, paid_at = COALESCE(paid_at, NOW()), updated_at = NOW() WHERE id = ?')
+                    ->execute([$pmLabel, $receiptNo, (int)$order['id']]);
+
+                $txTitle = 'Penjualan Toko #' . $order['order_code'] . ' - ' . $order['buyer_name'];
+                $txDesc = 'Pembayaran Toko Lunas Otomatis via ' . $pmLabel . ' [Kwitansi: ' . $receiptNo . ']';
+                $chkFin = $pdo->prepare('SELECT id FROM finances WHERE order_id = ? AND organization_id = ? LIMIT 1');
+                $chkFin->execute([(int)$order['id'], $orgId]);
+                if (!$chkFin->fetch()) {
+                    $pdo->prepare('INSERT INTO finances (organization_id, transaction_type, title, category, amount, transaction_date, proof_path, description, order_id, status) VALUES (?, "income", ?, "Danus/Toko", ?, CURDATE(), "GATEWAY_VERIFIED", ?, ?, "verified")')
+                        ->execute([$orgId, $txTitle, $order['total'], $txDesc, (int)$order['id']]);
+                }
+
+                if (!empty($order['member_id'])) {
+                    notifyMember(
+                        $pdo, $orgId, (int)$order['member_id'],
+                        'Pembayaran Pesanan Lunas: #' . $order['order_code'],
+                        'Pembayaran QRIS sebesar Rp ' . number_format((float)$order['total'], 0, ',', '.') . ' telah terverifikasi (Kwitansi: ' . $receiptNo . ').',
+                        'payment', 'order', (int)$order['id'], '#/order-status?code=' . urlencode($order['order_code']), 'system', null
+                    );
+                }
+
+                jsonResponse([
+                    'success' => true,
+                    'settled' => true,
+                    'transaction_status' => $txStatus,
+                    'order_status' => 'dibayar',
+                    'receipt_no' => $receiptNo,
+                    'message' => 'Pembayaran QRIS berhasil! Pesanan Anda telah lunas.'
+                ]);
+            }
+
+            jsonResponse([
+                'success' => true,
+                'settled' => false,
+                'transaction_status' => $txStatus ?: ($statusData['status_message'] ?? 'pending'),
+                'order_status' => $order['status'],
+                'message' => 'Menunggu pembayaran QRIS (' . ($txStatus ?: 'pending') . ')'
+            ]);
             break;
 
         case 'store-order-detail':
@@ -5311,7 +5826,7 @@ try {
 
             $gwEnabled = !empty($org['payment_gateway_enabled']);
             $adminWa = $org['whatsapp_admin'] ?: ($org['whatsapp'] ?: '6281234567890');
-            $cleanWa = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWa));
+            $cleanWa = normalizeWaPhone($adminWa);
 
             $itemsText = '';
             foreach ($items as $it) {
@@ -5327,12 +5842,12 @@ try {
                 . "• Alamat: {$order['shipping_address']}\n\n"
                 . "Rincian Barang:\n{$itemsText}\n"
                 . "Total Tagihan: Rp " . number_format((float)$order['total'], 0, ',', '.') . "\n\n"
-                . "Mohon konfirmasi status pembayaran saya. Terima kasih!";
+                . "Berikut saya lampirkan foto bukti transfer pembayaran. Mohon konfirmasi status pesanan saya. Terima kasih!";
             $waUrl = "https://api.whatsapp.com/send?phone={$cleanWa}&text=" . rawurlencode($waMessage);
 
             jsonResponse([
                 'success' => true,
-                'order' => $order,
+                'order' => publicOrderProjection($order),
                 'items' => $items,
                 'gateway_enabled' => $gwEnabled,
                 'mode' => $gwEnabled ? 'gateway' : 'manual_whatsapp',
@@ -5345,6 +5860,12 @@ try {
         case 'store-upload-proof':
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
+
+            // Mode WhatsApp Biasa: bukti bayar dikirim via chat WA, unggahan di aplikasi dinonaktifkan
+            $effPayMode = $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
+            if ($effPayMode === 'wa_biasa') {
+                jsonError('Pada mode WhatsApp Biasa, kirim foto bukti transfer langsung ke chat WhatsApp pengurus.', 403);
+            }
 
             $orderId = (int)($_POST['order_id'] ?? 0);
             $orderCode = trim($_POST['order_code'] ?? '');
@@ -5492,8 +6013,20 @@ try {
 
             $targetType = $input['type'] ?? 'order'; // 'bill', 'order', or 'event'
             $targetId = (int)($input['id'] ?? 0);
-            $extOrderCode = trim((string)($input['order_id'] ?? $input['external_id'] ?? $input['order_code'] ?? $input['registration_code'] ?? ''));
+            $extOrderCode = trim((string)($input['order_id'] ?? $input['order']['invoice_number'] ?? $input['external_id'] ?? $input['order_code'] ?? $input['registration_code'] ?? ''));
             $paidAmount = $action === 'payment-gateway-webhook' ? $driver->extractPaidAmount($input) : (float)($input['amount'] ?? 0);
+            $gwOrgId = (int)$org['id'];
+
+            // Mock-pay: admin wajib punya izin fitur sesuai jenis transaksi yang ditandai lunas
+            if ($action === 'payment-gateway-mock-pay' && !empty($admin)) {
+                $mockPerm = 'kas';
+                if ($targetType === 'event' || ($targetType === 'order' && str_starts_with(strtoupper($extOrderCode), 'EVT-'))) {
+                    $mockPerm = 'kegiatan';
+                } elseif ($targetType === 'order') {
+                    $mockPerm = 'produk';
+                }
+                requireAdminPermission($pdo, $admin, $mockPerm);
+            }
 
             if ($targetType === 'event' || ($targetType === 'order' && str_starts_with(strtoupper($extOrderCode), 'EVT-'))) {
                 if ($targetId > 0) {
@@ -5504,9 +6037,9 @@ try {
                         JOIN events e ON e.id = ep.event_id
                         LEFT JOIN members m ON m.id = ep.member_id
                         LEFT JOIN persons p ON p.id = m.person_id
-                        WHERE ep.id = ?
+                        WHERE ep.id = ? AND ep.organization_id = ?
                     ');
-                    $epStmt->execute([$targetId]);
+                    $epStmt->execute([$targetId, $gwOrgId]);
                 } elseif ($extOrderCode !== '') {
                     $epStmt = $pdo->prepare('
                         SELECT ep.*, e.title as event_title, COALESCE(p.full_name, ep.external_name) as participant_name,
@@ -5515,9 +6048,9 @@ try {
                         JOIN events e ON e.id = ep.event_id
                         LEFT JOIN members m ON m.id = ep.member_id
                         LEFT JOIN persons p ON p.id = m.person_id
-                        WHERE ep.registration_code = ?
+                        WHERE ep.registration_code = ? AND ep.organization_id = ?
                     ');
-                    $epStmt->execute([$extOrderCode]);
+                    $epStmt->execute([$extOrderCode, $gwOrgId]);
                 } else {
                     jsonError('ID atau kode tiket event tidak valid', 400);
                 }
@@ -5530,6 +6063,16 @@ try {
 
                 $orgId = (int)$ep['organization_id'];
                 $receiptNo = $ep['receipt_no'] ?: generateReceiptNo($orgId, $pdo);
+
+                // Idempotency: webhook/mock-pay berulang tidak boleh mengirim notifikasi/WA ganda
+                if (($ep['payment_status'] ?? '') === 'lunas' && ($ep['payment_method'] ?? '') === 'gateway') {
+                    jsonResponse([
+                        'success' => true,
+                        'receipt_no' => $receiptNo,
+                        'registration_code' => $ep['registration_code'],
+                        'message' => 'Pembayaran tiket event sudah terverifikasi sebelumnya'
+                    ]);
+                }
 
                 $pdo->prepare('
                     UPDATE event_participants
@@ -5584,8 +6127,8 @@ try {
                     'message' => 'Pembayaran tiket event berhasil diverifikasi otomatis oleh Payment Gateway!'
                 ]);
             } elseif ($targetType === 'bill') {
-                $bStmt = $pdo->prepare('SELECT b.*, bt.name as billing_type_name, p.full_name as member_name, p.phone as member_phone FROM billing_items b LEFT JOIN billing_types bt ON bt.id = b.billing_type_id JOIN members m ON m.id = b.member_id LEFT JOIN persons p ON p.id = m.person_id WHERE b.id = ?');
-                $bStmt->execute([$targetId]);
+                $bStmt = $pdo->prepare('SELECT b.*, bt.name as billing_type_name, p.full_name as member_name, p.phone as member_phone FROM billing_items b LEFT JOIN billing_types bt ON bt.id = b.billing_type_id JOIN members m ON m.id = b.member_id LEFT JOIN persons p ON p.id = m.person_id WHERE b.id = ? AND b.organization_id = ?');
+                $bStmt->execute([$targetId, $gwOrgId]);
                 $bill = $bStmt->fetch();
                 if (!$bill) jsonError('Tagihan tidak ditemukan', 404);
                 if ($action === 'payment-gateway-webhook' && abs($paidAmount - (float)$bill['amount']) >= 1.0) {
@@ -5593,6 +6136,19 @@ try {
                 }
 
                 $orgId = (int)$bill['organization_id'];
+
+                // Idempotency: tagihan yang sudah lunas (mis. retry webhook) tidak boleh
+                // membuat billing_payments & finances ganda
+                if (($bill['status'] ?? '') === 'lunas') {
+                    $dupPay = $pdo->prepare('SELECT receipt_no FROM billing_payments WHERE billing_item_id = ? AND status = "disetujui" ORDER BY id DESC LIMIT 1');
+                    $dupPay->execute([$targetId]);
+                    jsonResponse([
+                        'success' => true,
+                        'receipt_no' => $dupPay->fetchColumn() ?: null,
+                        'message' => 'Tagihan sudah terverifikasi sebelumnya'
+                    ]);
+                }
+
                 $receiptNo = generateReceiptNo($orgId, $pdo);
 
                 // Update bill
@@ -5622,11 +6178,11 @@ try {
                 ]);
             } else {
                 if ($targetId > 0) {
-                    $ordStmt = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
-                    $ordStmt->execute([$targetId]);
+                    $ordStmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? AND organization_id = ?');
+                    $ordStmt->execute([$targetId, $gwOrgId]);
                 } elseif ($extOrderCode !== '') {
-                    $ordStmt = $pdo->prepare('SELECT * FROM orders WHERE order_code = ?');
-                    $ordStmt->execute([$extOrderCode]);
+                    $ordStmt = $pdo->prepare('SELECT * FROM orders WHERE order_code = ? AND organization_id = ?');
+                    $ordStmt->execute([$extOrderCode, $gwOrgId]);
                 } else {
                     jsonError('ID atau kode pesanan tidak valid', 400);
                 }
@@ -5635,6 +6191,16 @@ try {
                 $targetId = (int)$order['id'];
                 if ($action === 'payment-gateway-webhook' && abs($paidAmount - (float)$order['total']) >= 1.0) {
                     jsonError('Nominal pembayaran webhook tidak sesuai dengan total pesanan', 400);
+                }
+
+                // Idempotency: pesanan yang sudah dibayar via gateway tidak diproses ulang
+                // (mencegah finances, notifikasi & WA duplikat saat retry webhook)
+                if (($order['status'] ?? '') === 'dibayar' && ($order['proof_path'] ?? '') === 'GATEWAY_VERIFIED') {
+                    jsonResponse([
+                        'success' => true,
+                        'receipt_no' => $order['receipt_no'] ?? null,
+                        'message' => 'Pesanan sudah terverifikasi sebelumnya'
+                    ]);
                 }
 
                 // Generate 20-digit pure numeric receipt number
@@ -5655,8 +6221,13 @@ try {
                     $pdo->prepare('UPDATE finances SET status = "verified", proof_path = "GATEWAY_VERIFIED", title = ?, description = ?, updated_at = NOW() WHERE id = ?')
                         ->execute([$txTitle, $txDesc, $pendingFin['id']]);
                 } else {
-                    $pdo->prepare('INSERT INTO finances (organization_id, transaction_type, title, category, amount, transaction_date, proof_path, description, order_id, status) VALUES (?, "income", ?, "Danus/Toko", ?, CURDATE(), "GATEWAY_VERIFIED", ?, ?, "verified")')
-                        ->execute([$order['organization_id'], $txTitle, $order['total'], $txDesc, $targetId]);
+                    // Jangan insert finances ganda bila sudah ada catatan verified untuk order ini
+                    $chkVerified = $pdo->prepare('SELECT id FROM finances WHERE order_id = ? AND organization_id = ? AND status = "verified" LIMIT 1');
+                    $chkVerified->execute([$targetId, $order['organization_id']]);
+                    if (!$chkVerified->fetch()) {
+                        $pdo->prepare('INSERT INTO finances (organization_id, transaction_type, title, category, amount, transaction_date, proof_path, description, order_id, status) VALUES (?, "income", ?, "Danus/Toko", ?, CURDATE(), "GATEWAY_VERIFIED", ?, ?, "verified")')
+                            ->execute([$order['organization_id'], $txTitle, $order['total'], $txDesc, $targetId]);
+                    }
                 }
 
                 // In-app notification for member
@@ -5707,6 +6278,9 @@ try {
                 if (empty($phone)) {
                     jsonError('Verifikasi 4 digit terakhir nomor WhatsApp diperlukan untuk melihat status pesanan', 403);
                 }
+                if (!rateLimitAllow('orderstatus:' . clientIp() . ':' . $code, 10, 300)) {
+                    jsonError('Terlalu banyak percobaan verifikasi. Silakan coba lagi beberapa menit.', 429);
+                }
                 $buyerLast4 = substr(preg_replace('/[^0-9]/', '', (string)$order['buyer_phone']), -4);
                 $inputLast4 = substr($phone, -4);
                 if ($buyerLast4 !== $inputLast4) {
@@ -5720,7 +6294,7 @@ try {
 
             jsonResponse([
                 'success' => true,
-                'order' => $order,
+                'order' => publicOrderProjection($order),
                 'items' => $items,
                 'organization' => [
                     'name' => $org['name'],
@@ -5728,7 +6302,8 @@ try {
                     'logo' => $org['logo'] ?? '',
                     'whatsapp_admin' => $org['whatsapp_admin'] ?: ($org['whatsapp'] ?? ''),
                     'manual_qris_image' => $org['manual_qris_image'] ?? '',
-                    'bank_info' => $org['bank_info'] ?? ''
+                    'bank_info' => $org['bank_info'] ?? '',
+                    'payment_mode' => $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa')
                 ]
             ]);
             break;
@@ -5814,6 +6389,81 @@ try {
             break;
 
         // ==========================================
+        // SECURE FILE — dokumen privat (pendaftaran, bukti bayar, surat)
+        // ==========================================
+        case 'secure-file':
+            $rel = str_replace('\\', '/', trim((string)($_GET['path'] ?? $input['path'] ?? '')));
+            $rel = ltrim($rel, '/');
+            $privatePrefixes = ['uploads/registration/', 'uploads/payments/', 'uploads/event_proofs/', 'uploads/letters/'];
+            $prefix = '';
+            foreach ($privatePrefixes as $pp) {
+                if (str_starts_with($rel, $pp)) { $prefix = $pp; break; }
+            }
+            if ($prefix === '' || str_contains($rel, '..')) {
+                jsonError('Berkas tidak valid', 400);
+            }
+            $baseDir = realpath(dirname(__DIR__));
+            $real = realpath($baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel));
+            if ($real === false || !is_file($real) || !str_starts_with($real, $baseDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR)) {
+                jsonError('Berkas tidak ditemukan', 404);
+            }
+
+            $member = getActiveMember($pdo);
+            $admin = getActiveAdmin($pdo);
+            $allowed = false;
+
+            if ($admin) {
+                $perms = getAdminPermissions($pdo, (int)$admin['id'], !empty($admin['is_super_admin']));
+                if ($prefix === 'uploads/letters/') {
+                    $allowed = in_array('surat', $perms, true);
+                } elseif ($prefix === 'uploads/registration/') {
+                    $allowed = in_array('anggota', $perms, true);
+                } else {
+                    $allowed = in_array('kas', $perms, true) || in_array('produk', $perms, true) || in_array('kegiatan', $perms, true);
+                }
+            }
+
+            // Member hanya boleh membuka berkas yang tercatat sebagai miliknya
+            if (!$allowed && $member) {
+                $mid = (int)$member['id'];
+                if ($prefix === 'uploads/registration/') {
+                    $own = $pdo->prepare('
+                        SELECT 1 FROM registration_submission_answers a
+                        JOIN registration_submissions s ON s.id = a.submission_id
+                        WHERE s.member_id = ? AND (a.file_path = ? OR a.answer_text = ?) LIMIT 1
+                    ');
+                    $own->execute([$mid, $rel, $rel]);
+                    $allowed = (bool)$own->fetchColumn();
+                } else {
+                    $own = $pdo->prepare('
+                        SELECT 1 FROM (
+                            SELECT bp.proof_path AS p FROM billing_payments bp
+                            JOIN billing_items b ON b.id = bp.billing_item_id WHERE b.member_id = ?
+                            UNION ALL
+                            SELECT o.proof_path FROM orders o WHERE o.member_id = ?
+                            UNION ALL
+                            SELECT ep.proof_path FROM event_participants ep WHERE ep.member_id = ?
+                        ) t WHERE t.p = ? LIMIT 1
+                    ');
+                    $own->execute([$mid, $mid, $mid, $rel]);
+                    $allowed = (bool)$own->fetchColumn();
+                }
+            }
+
+            if (!$allowed) jsonError('Akses ditolak', 403);
+
+            $mime = mime_content_type($real) ?: 'application/octet-stream';
+            if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'], true)) {
+                jsonError('Tipe berkas tidak diizinkan', 403);
+            }
+            header('Content-Type: ' . $mime);
+            header('Content-Length: ' . filesize($real));
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-store');
+            readfile($real);
+            exit;
+
+        // ==========================================
         // 7C. NOTIFIKASI REAL-TIME DARI DATABASE
         // ==========================================
         case 'notifications':
@@ -5854,9 +6504,20 @@ try {
                 : '((target_type = "member" AND target_id = ?) OR target_type = "all_members")';
 
             // Helper penambah detail relasional untuk setiap kriteria notifikasi
-            $enrichNotification = static function (array $n, bool $deep = false) use ($pdo, $targetType, $targetId, $orgId): array {
+            $enrichNotification = static function (array $n, bool $deep = false) use ($pdo, $targetType, $targetId, $orgId, $admin): array {
                 $eType = $n['entity_type'] ?? 'general';
                 $eId = (int)($n['entity_id'] ?? 0);
+
+                // Otorisasi detail notifikasi: admin wajib punya izin fitur terkait,
+                // member hanya boleh melihat detail entitas miliknya sendiri.
+                $canSee = static function (string $feature) use ($pdo, $targetType, $admin): bool {
+                    if ($targetType !== 'admin' || !$admin) return true;
+                    static $perms = null;
+                    if ($perms === null) {
+                        $perms = getAdminPermissions($pdo, (int)$admin['id'], !empty($admin['is_super_admin']));
+                    }
+                    return in_array($feature, $perms, true);
+                };
 
                 // Pengirim notifikasi
                 if (($n['created_by_type'] ?? 'system') === 'admin' && !empty($n['created_by_id'])) {
@@ -5867,11 +6528,11 @@ try {
                     $n['sender_name'] = 'Sistem Otomatis';
                 }
 
-                if ($eType === 'order' && $eId > 0) {
+                if ($eType === 'order' && $eId > 0 && $canSee('produk')) {
                     $ordStmt = $pdo->prepare('SELECT id, member_id, order_code, buyer_name, buyer_phone, shipping_address, notes, subtotal, total, payment_method, proof_path, receipt_no, status, paid_at, created_at, updated_at FROM orders WHERE id = ? AND organization_id = ?');
                     $ordStmt->execute([$eId, $orgId]);
                     $ord = $ordStmt->fetch();
-                    if ($ord) {
+                    if ($ord && ($targetType !== 'member' || (int)($ord['member_id'] ?? 0) === $targetId)) {
                         $ordItemStmt = $pdo->prepare('
                             SELECT oi.product_id, oi.product_name, oi.price, oi.options_selected, oi.qty, oi.subtotal,
                                    p.image as product_image
@@ -5883,7 +6544,7 @@ try {
                         $ord['items'] = $ordItemStmt->fetchAll();
                         $n['order_detail'] = $ord;
                     }
-                } elseif ($eType === 'billing' && $eId > 0) {
+                } elseif ($eType === 'billing' && $eId > 0 && $canSee('kas')) {
                     $billStmt = $pdo->prepare('
                         SELECT b.id, b.member_id, b.label, b.amount, b.due_date, b.notes, b.status,
                                bt.name as billing_type_name, bt.period_type,
@@ -5905,7 +6566,7 @@ try {
                     ');
                     $billStmt->execute([$eId, $orgId]);
                     $bill = $billStmt->fetch();
-                    if ($bill) {
+                    if ($bill && ($targetType !== 'member' || (int)($bill['member_id'] ?? 0) === $targetId)) {
                         if ($deep) {
                             $histSt = $pdo->prepare('
                                 SELECT bp.id, bp.amount_paid, bp.payment_method, bp.proof_path, bp.receipt_no,
@@ -5920,7 +6581,7 @@ try {
                         }
                         $n['billing_detail'] = $bill;
                     }
-                } elseif ($eType === 'event' && $eId > 0) {
+                } elseif ($eType === 'event' && $eId > 0 && $canSee('kegiatan')) {
                     $evStmt = $pdo->prepare('SELECT id, title, slug, description, category_type, category_tag, event_date, end_date, start_time, end_time, location, price, poster_path as poster_image, status FROM events WHERE id = ? AND organization_id = ?');
                     $evStmt->execute([$eId, $orgId]);
                     $ev = $evStmt->fetch();
@@ -5972,7 +6633,7 @@ try {
                             $n['committee_detail'] = $cm;
                         }
                     }
-                } elseif ($eType === 'announcement' && $eId > 0) {
+                } elseif ($eType === 'announcement' && $eId > 0 && $canSee('pengumuman')) {
                     $annStmt = $pdo->prepare('
                         SELECT a.id, a.title, a.content, a.tag, a.created_at, au.name as author_name
                         FROM announcements a
@@ -5999,13 +6660,13 @@ try {
                         ');
                         $prSt->execute([$eId]);
                         $pr = $prSt->fetch();
-                        if ($pr && ($targetType === 'admin' || (int)$pr['member_id'] === $targetId)) {
+                        if ($pr && (($targetType === 'admin' && $canSee('verifikasi_profil')) || ($targetType === 'member' && (int)$pr['member_id'] === $targetId))) {
                             $n['profile_request_detail'] = $pr;
                         }
                     }
 
                     // 2. Notifikasi admin untuk pendaftaran anggota / formulir baru
-                    if ($deep && $targetType === 'admin' && $eId > 0) {
+                    if ($deep && $targetType === 'admin' && $eId > 0 && $canSee('anggota')) {
                         if (str_contains($actUrl, 'form-pendaftaran')) {
                             $subSt = $pdo->prepare('SELECT * FROM registration_submissions WHERE id = ? AND organization_id = ? LIMIT 1');
                             $subSt->execute([$eId, $orgId]);
@@ -6202,24 +6863,33 @@ try {
             if ($method === 'GET') {
                 $type = $_GET['type'] ?? 'all';
                 $q = trim($_GET['q'] ?? '');
+                $sort = $_GET['sort'] ?? 'newest';
 
                 $where = ['organization_id = ?'];
                 $params = [$orgId];
 
-                if ($type === 'incoming' || $type === 'outgoing') {
+                if ($type === 'incoming' || $type === 'outgoing' || $type === 'other') {
                     $where[] = 'type = ?';
                     $params[] = $type;
                 }
                 if ($q) {
-                    $where[] = '(subject LIKE ? OR letter_number LIKE ? OR sender_or_recipient LIKE ? OR original_filename LIKE ?)';
+                    $where[] = '(subject LIKE ? OR letter_number LIKE ? OR sender_or_recipient LIKE ? OR original_filename LIKE ? OR notes LIKE ?)';
                     $wild = '%' . $q . '%';
                     $params[] = $wild;
                     $params[] = $wild;
                     $params[] = $wild;
                     $params[] = $wild;
+                    $params[] = $wild;
                 }
 
-                $sql = 'SELECT * FROM letters WHERE ' . implode(' AND ', $where) . ' ORDER BY letter_date DESC, id DESC';
+                $orderBy = match ($sort) {
+                    'oldest'    => 'created_at ASC, id ASC',
+                    'name_asc'  => 'COALESCE(NULLIF(subject, ""), original_filename) ASC, id DESC',
+                    'name_desc' => 'COALESCE(NULLIF(subject, ""), original_filename) DESC, id DESC',
+                    default     => 'created_at DESC, id DESC',
+                };
+
+                $sql = 'SELECT * FROM letters WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $orderBy;
                 $stmt = $pdo->prepare($sql);
                 $stmt->execute($params);
                 $letters = $stmt->fetchAll();
@@ -6236,17 +6906,33 @@ try {
                 $outStmt->execute([$orgId]);
                 $outgoing = (int)$outStmt->fetchColumn();
 
+                $othStmt = $pdo->prepare('SELECT count(*) FROM letters WHERE organization_id = ? AND type = "other"');
+                $othStmt->execute([$orgId]);
+                $other = (int)$othStmt->fetchColumn();
+
                 jsonResponse([
                     'letters' => $letters,
                     'counts' => [
                         'total' => $total,
                         'incoming' => $incoming,
-                        'outgoing' => $outgoing
+                        'outgoing' => $outgoing,
+                        'other' => $other
                     ]
                 ]);
             } elseif ($method === 'POST') {
                 $payload = !empty($_POST) ? $_POST : $input;
-                $type = in_array($payload['type'] ?? '', ['incoming', 'outgoing'], true) ? $payload['type'] : 'incoming';
+                $type = in_array($payload['type'] ?? '', ['incoming', 'outgoing', 'other'], true) ? $payload['type'] : 'incoming';
+                if ($type === 'other') {
+                    // Pastikan kolom `type` mendukung nilai 'other' jika sebelumnya bertipe ENUM('incoming','outgoing')
+                    try {
+                        $colInfo = $pdo->query("SHOW COLUMNS FROM letters LIKE 'type'")->fetch();
+                        if ($colInfo && stripos((string)($colInfo['Type'] ?? ''), 'enum') !== false && stripos((string)$colInfo['Type'], "'other'") === false) {
+                            $pdo->exec("ALTER TABLE letters MODIFY COLUMN type VARCHAR(32) NOT NULL DEFAULT 'incoming'");
+                        }
+                    } catch (Throwable $e) {
+                        // Abaikan jika tidak punya hak ALTER, lanjutkan insert
+                    }
+                }
                 $letterNumber = trim($payload['letter_number'] ?? '');
                 $senderOrRecipient = trim($payload['sender_or_recipient'] ?? '');
                 $letterDate = trim($payload['letter_date'] ?? date('Y-m-d'));
@@ -6295,7 +6981,8 @@ try {
                 $subject = trim($payload['subject'] ?? '');
                 if (!$subject) {
                     $cleanName = pathinfo($originalFilename, PATHINFO_FILENAME);
-                    $subject = $cleanName ? str_replace(['_', '-'], ' ', $cleanName) : ('Surat ' . ($type === 'incoming' ? 'Masuk' : 'Keluar'));
+                    $defaultLabel = $type === 'incoming' ? 'Surat Masuk' : ($type === 'outgoing' ? 'Surat Keluar' : 'Pemberkasan Lainnya');
+                    $subject = $cleanName ? str_replace(['_', '-'], ' ', $cleanName) : $defaultLabel;
                 }
 
                 $stmt = $pdo->prepare('
@@ -6309,7 +6996,15 @@ try {
             } elseif ($method === 'DELETE') {
                 $id = (int)($_GET['id'] ?? $input['id'] ?? 0);
                 if (!$id) jsonError('ID surat diperlukan');
+                // Ambil path file dulu agar file fisik ikut dihapus (hindari file orphan)
+                $fStmt = $pdo->prepare('SELECT file_path FROM letters WHERE id = ? AND organization_id = ?');
+                $fStmt->execute([$id, $orgId]);
+                $letterFile = $fStmt->fetchColumn();
                 $pdo->prepare('DELETE FROM letters WHERE id = ? AND organization_id = ?')->execute([$id, $orgId]);
+                if ($letterFile && str_starts_with($letterFile, 'uploads/')) {
+                    $absPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $letterFile);
+                    if (is_file($absPath)) @unlink($absPath);
+                }
                 jsonResponse(['success' => true, 'message' => 'Surat berhasil dihapus']);
             }
             break;
@@ -6911,18 +7606,30 @@ try {
                 $ticketParticipants = $tpStmt->fetchAll();
 
                 $presentCount = 0;
+                $allMemberIds = [];
+                $presentMemberIds = [];
                 foreach ($attendees as $a) {
-                    if (($a['attendance_status'] ?? '') === 'hadir') $presentCount++;
+                    $allMemberIds[(int)$a['member_id']] = true;
+                    if (($a['attendance_status'] ?? '') === 'hadir') {
+                        $presentCount++;
+                        $presentMemberIds[(int)$a['member_id']] = true;
+                    }
                 }
                 $ticketCheckedIn = 0;
                 $ticketActive = 0;
+                $ticketCheckedInUnique = 0;
+                $ticketActiveUnique = 0;
                 foreach ($ticketParticipants as $tp) {
-                    if ($tp['payment_status'] === 'lunas' || ($tp['payment_status'] === 'gratis' && $tp['reg_status'] === 'disetujui')) {
-                        $ticketActive++;
-                    }
-                    if (!empty($tp['checked_in_at']) || ($tp['attendance_status'] ?? '') === 'hadir') {
-                        $ticketCheckedIn++;
-                    }
+                    $isActive = ($tp['payment_status'] === 'lunas' || ($tp['payment_status'] === 'gratis' && $tp['reg_status'] === 'disetujui'));
+                    $isPresent = !empty($tp['checked_in_at']) || ($tp['attendance_status'] ?? '') === 'hadir';
+                    if ($isActive) $ticketActive++;
+                    if ($isPresent) $ticketCheckedIn++;
+
+                    // Hitung unik: peserta tiket yang sekaligus anggota sudah terhitung di daftar anggota
+                    $tpMemberId = !empty($tp['member_id']) ? (int)$tp['member_id'] : 0;
+                    $isMember = $tpMemberId > 0 && isset($allMemberIds[$tpMemberId]);
+                    if ($isActive && !$isMember) $ticketActiveUnique++;
+                    if ($isPresent && !($isMember && isset($presentMemberIds[$tpMemberId]))) $ticketCheckedInUnique++;
                 }
 
                 jsonResponse([
@@ -6934,7 +7641,9 @@ try {
                         'presentCount' => $presentCount,
                         'totalTickets' => count($ticketParticipants),
                         'activeTickets' => $ticketActive,
-                        'ticketCheckedIn' => $ticketCheckedIn
+                        'ticketCheckedIn' => $ticketCheckedIn,
+                        'combinedPresent' => $presentCount + $ticketCheckedInUnique,
+                        'combinedTotal' => count($attendees) + $ticketActiveUnique
                     ]
                 ]);
             } elseif ($method === 'POST') {
@@ -6942,6 +7651,97 @@ try {
                 $status = trim($input['status'] ?? 'hadir');
                 $attendMethod = trim($input['method'] ?? 'qr');
                 if (!in_array($attendMethod, ['qr', 'manual', 'face', 'nfc'], true)) $attendMethod = 'qr';
+
+                // Check-in manual/admin langsung via participant_id (tanpa qr_token)
+                $manualEpId = (int)($input['participant_id'] ?? 0);
+                if ($manualEpId > 0) {
+                    $epStmt = $pdo->prepare('
+                        SELECT ep.*, COALESCE(p.full_name, ep.external_name) as participant_name,
+                               COALESCE(p.nim, ep.external_nim) as participant_nim
+                        FROM event_participants ep
+                        LEFT JOIN members m ON m.id = ep.member_id
+                        LEFT JOIN persons p ON p.id = m.person_id
+                        WHERE ep.id = ? AND ep.event_id = ? AND ep.organization_id = ?
+                        LIMIT 1
+                    ');
+                    $epStmt->execute([$manualEpId, $eventId, $orgId]);
+                    $ep = $epStmt->fetch();
+                    if (!$ep) jsonError('Data pendaftar tidak ditemukan', 404);
+
+                    if ($ep['status'] === 'ditolak' || in_array($ep['payment_status'], ['ditolak', 'dibatalkan'], true)) {
+                        jsonError('Tiket ditolak atau dibatalkan.', 403);
+                    }
+                    if ($ep['payment_status'] === 'menunggu') {
+                        jsonError('Tiket belum dibayar (Menunggu Pembayaran ' . strtoupper($ep['payment_method']) . ').', 402);
+                    }
+                    if ($ep['payment_status'] === 'menunggu_verifikasi') {
+                        jsonError('Pembayaran tiket sedang menunggu verifikasi panitia.', 402);
+                    }
+                    if ($ep['payment_status'] === 'gratis' && $ep['status'] !== 'disetujui') {
+                        jsonError('Pendaftaran gratis ini masih menunggu persetujuan panitia.', 403);
+                    }
+
+                    $epId = (int)$ep['id'];
+                    $memberDbId = !empty($ep['member_id']) ? (int)$ep['member_id'] : null;
+                    $personName = $ep['participant_name'] ?: $ep['registration_code'];
+                    $identifier = $ep['registration_code'];
+                    $recordedRole = 'Peserta Tiket';
+                    $recordedDiv = $ep['payment_status'] === 'lunas' ? 'Berbayar (Lunas)' : 'Gratis';
+
+                    if ($status === 'hadir') {
+                        $pdo->prepare('UPDATE event_participants SET checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = ? WHERE id = ?')
+                            ->execute([$admin['id'], $epId]);
+                    } else {
+                        $pdo->prepare('UPDATE event_participants SET checked_in_at = NULL WHERE id = ?')->execute([$epId]);
+                    }
+
+                    $chkLog = $pdo->prepare('SELECT id FROM event_attendance_logs WHERE event_id = ? AND participant_id = ?');
+                    $chkLog->execute([$eventId, $epId]);
+                    $existingLogId = $chkLog->fetchColumn();
+
+                    if ($existingLogId) {
+                        $pdo->prepare('
+                            UPDATE event_attendance_logs
+                            SET status = ?, method = ?, recorded_at = NOW(), scanned_by = ?,
+                                event_title_snapshot = ?, event_date_snapshot = ?,
+                                person_name = ?, identifier = ?, recorded_role = ?, recorded_division = ?
+                            WHERE id = ?
+                        ')->execute([
+                            $status, $attendMethod, $admin['id'], $evData['title'], $evData['event_date'],
+                            $personName, $identifier, $recordedRole, $recordedDiv, $existingLogId
+                        ]);
+                    } else {
+                        $pdo->prepare('
+                            INSERT INTO event_attendance_logs
+                            (organization_id, event_id, member_id, participant_id, status, method, scanned_by,
+                             event_title_snapshot, event_date_snapshot, person_name, identifier, recorded_role, recorded_division)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ')->execute([
+                            $orgId, $eventId, $memberDbId, $epId, $status, $attendMethod, $admin['id'],
+                            $evData['title'], $evData['event_date'], $personName, $identifier, $recordedRole, $recordedDiv
+                        ]);
+                    }
+
+                    if ($memberDbId) {
+                        notifyMember(
+                            $pdo, $orgId, $memberDbId,
+                            'Check-In Tiket Berhasil: ' . $evData['title'],
+                            'Kehadiran Anda dengan tiket ' . $ep['registration_code'] . ' berhasil dicatat.',
+                            'success', 'event', $eventId, '#/kegiatan/tiket/' . $ep['registration_code'], 'admin', (int)$admin['id']
+                        );
+                    }
+
+                    jsonResponse([
+                        'success' => true,
+                        'ticket_checkin' => true,
+                        'participant_name' => $personName,
+                        'registration_code' => $ep['registration_code'],
+                        'payment_status' => $ep['payment_status'],
+                        'recorded_role' => $recordedRole,
+                        'recorded_division' => $recordedDiv,
+                        'message' => 'Check-in Tiket Berhasil: ' . $personName
+                    ]);
+                }
 
                 if (strpos($memberIdent, '%3A') !== false || strpos($memberIdent, '%3a') !== false) {
                     $memberIdent = urldecode($memberIdent);
@@ -7098,6 +7898,30 @@ try {
                 $personName = $mRow['full_name'];
                 $identifier = $mRow['nim'] ?: ('M-' . $memberDbId);
 
+                // Fallback: anggota ini mungkin juga terdaftar sebagai pendaftar tiket event.
+                // Jika tiket aktif & belum check-in, tandai checked_in dan tautkan participant_id ke log absensi.
+                $participantDbId = null;
+                $epCheck = $pdo->prepare('
+                    SELECT id, checked_in_at, status, payment_status
+                    FROM event_participants
+                    WHERE event_id = ? AND member_id = ? AND organization_id = ?
+                      AND status != "ditolak" AND payment_status NOT IN ("ditolak","dibatalkan")
+                    ORDER BY id DESC LIMIT 1
+                ');
+                $epCheck->execute([$eventId, $memberDbId, $orgId]);
+                $epRow = $epCheck->fetch();
+                $ticketActive = $epRow && (
+                    $epRow['payment_status'] === 'lunas' ||
+                    ($epRow['payment_status'] === 'gratis' && $epRow['status'] === 'disetujui')
+                );
+                if ($epRow && $ticketActive) {
+                    $participantDbId = (int)$epRow['id'];
+                    if (empty($epRow['checked_in_at']) && $status === 'hadir') {
+                        $pdo->prepare('UPDATE event_participants SET checked_in_at = NOW(), checked_in_by = ? WHERE id = ?')
+                            ->execute([$admin['id'], $participantDbId]);
+                    }
+                }
+
                 $eventTitle = $evData['title'];
                 $eventDate = $evData['event_date'];
 
@@ -7155,24 +7979,26 @@ try {
                         SET status = ?, method = ?, recorded_at = NOW(), scanned_by = ?,
                             event_title_snapshot = ?, event_date_snapshot = ?,
                             person_name = ?, identifier = ?,
-                            recorded_role = ?, recorded_division = ?
+                            recorded_role = ?, recorded_division = ?,
+                            participant_id = COALESCE(?, participant_id)
                         WHERE id = ?
                     ')->execute([
                         $status, $attendMethod, $admin['id'],
                         $eventTitle, $eventDate,
                         $personName, $identifier,
                         $recordedRole, $recordedDiv,
+                        $participantDbId,
                         $existingId
                     ]);
                 } else {
                     $pdo->prepare('
                         INSERT INTO event_attendance_logs 
-                        (organization_id, event_id, member_id, status, method, scanned_by,
+                        (organization_id, event_id, member_id, participant_id, status, method, scanned_by,
                          event_title_snapshot, event_date_snapshot, person_name, identifier,
                          recorded_role, recorded_division) 
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ')->execute([
-                        $orgId, $eventId, $memberDbId, $status, $attendMethod, $admin['id'],
+                        $orgId, $eventId, $memberDbId, $participantDbId, $status, $attendMethod, $admin['id'],
                         $eventTitle, $eventDate, $personName, $identifier,
                         $recordedRole, $recordedDiv
                     ]);
@@ -7791,42 +8617,24 @@ try {
             $inputEventId = (int)($input['event_id'] ?? 0);
             $evData = null;
 
-            // Cari kegiatan aktif hari ini atau kegiatan terbuka, atau gunakan event_id dari request
+            // Absen mandiri HANYA untuk kegiatan yang berlangsung hari ini
+            // (event_date s/d end_date). Tidak ada fallback ke kegiatan lain.
+            $evSql = '
+                SELECT * FROM events
+                WHERE organization_id = ?
+                  AND deleted_at IS NULL
+                  AND status != "dibatalkan"
+                  AND CURDATE() BETWEEN DATE(event_date) AND DATE(COALESCE(end_date, event_date))
+            ';
+            $evParams = [$orgId];
             if ($inputEventId) {
-                $evStmt = $pdo->prepare('
-                    SELECT * FROM events
-                    WHERE id = ? AND organization_id = ?
-                      AND deleted_at IS NULL
-                      AND status != "dibatalkan"
-                ');
-                $evStmt->execute([$inputEventId, $orgId]);
-                $evData = $evStmt->fetch();
+                $evSql .= ' AND id = ?';
+                $evParams[] = $inputEventId;
             }
-
-            if (!$evData) {
-                $evStmt = $pdo->prepare('
-                    SELECT * FROM events
-                    WHERE organization_id = ?
-                      AND deleted_at IS NULL
-                      AND status != "dibatalkan"
-                      AND (DATE(event_date) = CURDATE() OR status = "terbuka" OR status = "berlangsung")
-                    ORDER BY event_date DESC
-                    LIMIT 1
-                ');
-                $evStmt->execute([$orgId]);
-                $evData = $evStmt->fetch();
-            }
-
-            if (!$evData) {
-                // Fallback: cari kegiatan aktif apapun
-                $evStmt2 = $pdo->prepare('
-                    SELECT * FROM events
-                    WHERE organization_id = ? AND deleted_at IS NULL AND status != "dibatalkan"
-                    ORDER BY id DESC LIMIT 1
-                ');
-                $evStmt2->execute([$orgId]);
-                $evData = $evStmt2->fetch();
-            }
+            $evSql .= ' ORDER BY event_date DESC LIMIT 1';
+            $evStmt = $pdo->prepare($evSql);
+            $evStmt->execute($evParams);
+            $evData = $evStmt->fetch();
 
             if (!$evData) {
                 jsonResponse(['success' => true, 'marked' => false, 'message' => 'Wajah terverifikasi, namun belum ada kegiatan']);
@@ -7882,11 +8690,17 @@ try {
                 }
             }
 
-            $check = $pdo->prepare('SELECT id FROM event_attendance_logs WHERE event_id = ? AND member_id = ?');
+            $check = $pdo->prepare('SELECT id, status, method, scanned_by FROM event_attendance_logs WHERE event_id = ? AND member_id = ?');
             $check->execute([$eventId, $memberDbId]);
-            $existingId = $check->fetchColumn();
+            $existing = $check->fetch();
 
-            if ($existingId) {
+            // Jangan menimpa catatan presensi yang dibuat admin/panitia
+            // (hanya boleh update baris buatan absensi mandiri: method=face, scanned_by NULL)
+            if ($existing && ($existing['method'] !== 'face' || $existing['scanned_by'] !== null)) {
+                jsonResponse(['success' => true, 'marked' => false, 'message' => 'Presensi Anda pada kegiatan ini sudah dicatat oleh panitia']);
+            }
+
+            if ($existing) {
                 $pdo->prepare('
                     UPDATE event_attendance_logs
                     SET status = "hadir", method = "face", recorded_at = NOW(),
@@ -7900,7 +8714,7 @@ try {
                     $eventTitle, $eventDate,
                     $personName, $identifier,
                     $recordedRole, $recordedDiv,
-                    $existingId
+                    (int)$existing['id']
                 ]);
             } else {
                 $pdo->prepare('
@@ -7945,6 +8759,14 @@ try {
             $admin = getActiveAdmin($pdo);
             if (!$admin) jsonError('Unauthorized', 401);
             requireAdminPermission($pdo, $admin, 'kegiatan');
+            // Descriptor biometrik seluruh anggota: wajib can_edit dan hanya untuk admin organisasi
+            // (bukan akun panitia kegiatan/committee yang berbasis member_id)
+            if (!adminHasFeatureEdit($pdo, $admin, 'kegiatan')) {
+                jsonError('Akses ditolak: butuh izin ubah pada fitur kegiatan', 403);
+            }
+            if (empty($admin['is_super_admin']) && !empty($admin['member_id'])) {
+                jsonError('Akses ditolak: descriptor wajah hanya untuk admin organisasi', 403);
+            }
             $orgId = (int)$admin['organization_id'];
 
             $stmt = $pdo->prepare('
@@ -7983,6 +8805,9 @@ try {
         // ==========================================
         case 'event-register':
             if ($method !== 'POST') jsonError('Method not allowed', 405);
+            if (!rateLimitAllow('eventreg:' . clientIp(), 15, 300)) {
+                jsonError('Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi beberapa menit.', 429);
+            }
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
             $eventId = (int)($input['event_id'] ?? 0);
@@ -7992,6 +8817,9 @@ try {
             $evStmt->execute([$eventId, $orgId]);
             $ev = $evStmt->fetch();
             if (!$ev) jsonError('Kegiatan tidak ditemukan', 404);
+            if (($ev['category_type'] ?? '') === 'internal') {
+                jsonError('Kegiatan internal tidak membuka pendaftaran publik', 403);
+            }
             if ($ev['status'] !== 'terbuka') {
                 jsonError('Pendaftaran untuk kegiatan ini sudah ditutup atau belum dibuka', 400);
             }
@@ -8002,11 +8830,12 @@ try {
             $member = getActiveMember($pdo);
             $memberId = $member ? (int)$member['id'] : null;
 
-            $fullName = trim((string)($input['fullname'] ?? $input['name'] ?? ($member['full_name'] ?? '')));
-            $nim = trim((string)($input['nim'] ?? ($member['nim'] ?? '')));
-            $email = trim((string)($input['email'] ?? ($member['email'] ?? '')));
-            $phone = trim((string)($input['whatsapp'] ?? $input['phone'] ?? ($member['phone'] ?? '')));
-            $prodi = trim((string)($input['study'] ?? $input['prodi'] ?? ($member['faculty_name'] ?? '')));
+            // Member yang login: pakai data profil tersimpan (jangan percaya input klien)
+            $fullName = trim((string)($member['name'] ?? ($input['fullname'] ?? $input['name'] ?? '')));
+            $nim = trim((string)($member['nim'] ?? ($input['nim'] ?? '')));
+            $email = trim((string)($member['email'] ?? ($input['email'] ?? '')));
+            $phone = trim((string)($member['phone'] ?? ($input['whatsapp'] ?? $input['phone'] ?? '')));
+            $prodi = trim((string)($member['faculty'] ?? ($input['study'] ?? $input['prodi'] ?? '')));
             $notes = trim((string)($input['message'] ?? $input['notes'] ?? ''));
 
             if (!$fullName) jsonError('Nama lengkap wajib diisi');
@@ -8052,19 +8881,6 @@ try {
                 }
             }
 
-            // Cek kuota secara atomik
-            if (!empty($ev['capacity']) && (int)$ev['capacity'] > 0) {
-                $cntStmt = $pdo->prepare('
-                    SELECT COUNT(*) FROM event_participants
-                    WHERE event_id = ? AND status != "ditolak" AND payment_status NOT IN ("ditolak", "dibatalkan")
-                ');
-                $cntStmt->execute([$eventId]);
-                $currentCount = (int)$cntStmt->fetchColumn();
-                if ($currentCount >= (int)$ev['capacity']) {
-                    jsonError('Maaf, kuota peserta untuk kegiatan ini sudah penuh.', 409);
-                }
-            }
-
             $isPaid = ($ev['type'] === 'berbayar') || ((float)$ev['price'] > 0);
             $price = $isPaid ? (float)$ev['price'] : 0.00;
             $paymentMode = $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
@@ -8082,20 +8898,45 @@ try {
                 $paymentMethod = in_array($paymentMode, ['wa_biasa', 'wa_business', 'gateway'], true) ? $paymentMode : 'wa_biasa';
             }
 
+            // Cek kuota & insert secara atomik: kunci baris event (SELECT ... FOR UPDATE)
+            // agar dua request bersamaan tidak sama-sama lolos cek kuota (anti-overselling)
             $regCode = 'EVT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
             $qrToken = bin2hex(random_bytes(16));
 
-            $insEp = $pdo->prepare('
-                INSERT INTO event_participants
-                (organization_id, event_id, registration_code, qr_token, member_id, external_name, external_email, external_phone, external_nim, external_prodi, notes, status, payment_status, payment_method, amount, registered_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-            ');
-            $insEp->execute([
-                $orgId, $eventId, $regCode, $qrToken, $memberId,
-                $fullName, $email, $phone, $nim, $prodi, $notes,
-                $status, $paymentStatus, $paymentMethod, $price
-            ]);
-            $epId = (int)$pdo->lastInsertId();
+            $pdo->beginTransaction();
+            try {
+                $lockStmt = $pdo->prepare('SELECT id FROM events WHERE id = ? FOR UPDATE');
+                $lockStmt->execute([$eventId]);
+
+                if (!empty($ev['capacity']) && (int)$ev['capacity'] > 0) {
+                    $cntStmt = $pdo->prepare('
+                        SELECT COUNT(*) FROM event_participants
+                        WHERE event_id = ? AND status != "ditolak" AND payment_status NOT IN ("ditolak", "dibatalkan")
+                    ');
+                    $cntStmt->execute([$eventId]);
+                    $currentCount = (int)$cntStmt->fetchColumn();
+                    if ($currentCount >= (int)$ev['capacity']) {
+                        $pdo->rollBack();
+                        jsonError('Maaf, kuota peserta untuk kegiatan ini sudah penuh.', 409);
+                    }
+                }
+
+                $insEp = $pdo->prepare('
+                    INSERT INTO event_participants
+                    (organization_id, event_id, registration_code, qr_token, member_id, external_name, external_email, external_phone, external_nim, external_prodi, notes, status, payment_status, payment_method, amount, registered_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+                ');
+                $insEp->execute([
+                    $orgId, $eventId, $regCode, $qrToken, $memberId,
+                    $fullName, $email, $phone, $nim, $prodi, $notes,
+                    $status, $paymentStatus, $paymentMethod, $price
+                ]);
+                $epId = (int)$pdo->lastInsertId();
+                $pdo->commit();
+            } catch (Throwable $txErr) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $txErr;
+            }
 
             // Notifikasi untuk member jika login
             if ($memberId) {
@@ -8139,6 +8980,9 @@ try {
 
         case 'event-ticket-lookup':
             if ($method !== 'POST') jsonError('Method not allowed', 405);
+            if (!rateLimitAllow('ticketlookup:' . clientIp(), 20, 300)) {
+                jsonError('Terlalu banyak permintaan. Silakan coba lagi beberapa menit.', 429);
+            }
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
             $rawPhone = trim((string)($input['phone'] ?? ''));
@@ -8207,6 +9051,7 @@ try {
             $orgId = (int)$org['id'];
             $code = trim((string)($_GET['code'] ?? ''));
             $phone = (string)($_GET['phone'] ?? '');
+            $email = (string)($_GET['email'] ?? '');
             if (!$code) jsonError('Kode registrasi/tiket diperlukan', 400);
 
             $stmt = $pdo->prepare('
@@ -8228,7 +9073,7 @@ try {
             $ticket = $stmt->fetch();
             if (!$ticket) jsonError('Tiket tidak ditemukan', 404);
 
-            // Proteksi akses (member pemilik atau verifikasi 4 digit terakhir WA jika non-member)
+            // Proteksi akses (member pemilik atau verifikasi email/phone jika non-member)
             $activeMember = getActiveMember($pdo);
             $activeAdmin = getActiveAdmin($pdo);
             if (!$activeAdmin) {
@@ -8237,10 +9082,23 @@ try {
                         jsonError('Akses ditolak: Silakan login dengan akun anggota yang mendaftar', 403);
                     }
                 } else {
-                    $cleanSaved = preg_replace('/[^0-9]/', '', (string)($ticket['participant_phone'] ?? ''));
-                    $cleanProv = preg_replace('/[^0-9]/', '', $phone);
-                    if (strlen($cleanSaved) >= 4 && (strlen($cleanProv) < 4 || substr($cleanSaved, -4) !== substr($cleanProv, -4))) {
-                        jsonError('Verifikasi 4 digit terakhir nomor WhatsApp diperlukan', 403);
+                    // Non-member: verifikasi email atau phone (full/cocok suffix, bukan 4 digit)
+                    $cleanPhone = preg_replace('/[^0-9]/', '', (string)($ticket['participant_phone'] ?? ''));
+                    $savedPhone = preg_replace('/[^0-9]/', '', $phone);
+                    $savedEmail = trim(strtolower($email));
+                    $ticketEmail = trim(strtolower($ticket['participant_email'] ?? ''));
+
+                    // Phone cocok bila identik, atau 9 digit terakhir sama (toleransi 08x vs 628x)
+                    $phoneMatch = false;
+                    if ($savedPhone !== '' && $cleanPhone !== '') {
+                        $phoneMatch = ($savedPhone === $cleanPhone)
+                            || (strlen($savedPhone) >= 9 && strlen($cleanPhone) >= 9
+                                && substr($savedPhone, -9) === substr($cleanPhone, -9));
+                    }
+                    $emailMatch = ($savedEmail !== '' && $ticketEmail !== '' && $savedEmail === $ticketEmail);
+
+                    if (!$phoneMatch && !$emailMatch) {
+                        jsonError('Verifikasi gagal: email atau nomor WhatsApp tidak cocok dengan data pendaftaran.', 403);
                     }
                 }
             }
@@ -8255,7 +9113,7 @@ try {
 
             $paymentMode = $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
             $adminWa = $org['whatsapp_admin'] ?: ($org['whatsapp'] ?: '6281234567890');
-            $cleanWa = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWa));
+            $cleanWa = normalizeWaPhone($adminWa);
             $waText = "Halo Pengurus *" . ($org['short_name'] ?: $org['name']) . "*,\n"
                 . "Saya ingin mengonfirmasi pembayaran tiket event:\n\n"
                 . "• Event: {$ticket['event_title']}\n"
@@ -8284,11 +9142,21 @@ try {
             if ($method !== 'POST') jsonError('Method not allowed', 405);
             $org = getActiveOrg($pdo);
             $orgId = (int)$org['id'];
+
+            // Mode WhatsApp Biasa: bukti bayar dikirim via chat WA, unggahan di aplikasi dinonaktifkan
+            $effPayMode = $org['payment_mode'] ?? (!empty($org['payment_gateway_enabled']) ? 'gateway' : 'wa_biasa');
+            if ($effPayMode === 'wa_biasa') {
+                jsonError('Pada mode WhatsApp Biasa, kirim foto bukti transfer langsung ke chat WhatsApp pengurus.', 403);
+            }
+
             $code = trim((string)($_POST['registration_code'] ?? $input['registration_code'] ?? ''));
             if (!$code) jsonError('Kode registrasi diperlukan', 400);
 
             $stmt = $pdo->prepare('
-                SELECT ep.*, e.title as event_title, COALESCE(p.full_name, ep.external_name) as participant_name
+                SELECT ep.*, e.title as event_title,
+                       COALESCE(p.full_name, ep.external_name) as participant_name,
+                       COALESCE(p.email, ep.external_email) as participant_email,
+                       COALESCE(p.phone, ep.external_phone) as participant_phone
                 FROM event_participants ep
                 JOIN events e ON e.id = ep.event_id
                 LEFT JOIN members m ON m.id = ep.member_id
@@ -8300,6 +9168,32 @@ try {
             if (!$ep) jsonError('Pendaftaran event tidak ditemukan', 404);
             if ($ep['payment_status'] === 'lunas' || $ep['payment_status'] === 'gratis') {
                 jsonError('Tiket ini sudah lunas atau gratis', 400);
+            }
+
+            // Verifikasi kepemilikan (admin, member pemilik, atau tamu dengan email/WA yang cocok)
+            $activeAdmin = getActiveAdmin($pdo);
+            if (!$activeAdmin) {
+                $activeMember = getActiveMember($pdo);
+                if (!empty($ep['member_id'])) {
+                    if (!$activeMember || (int)$activeMember['id'] !== (int)$ep['member_id']) {
+                        jsonError('Akses ditolak: Silakan login dengan akun anggota yang mendaftar', 403);
+                    }
+                } else {
+                    $provPhone = preg_replace('/[^0-9]/', '', (string)($_POST['phone'] ?? $input['phone'] ?? ''));
+                    $provEmail = trim(strtolower((string)($_POST['email'] ?? $input['email'] ?? '')));
+                    $savedPhone = preg_replace('/[^0-9]/', '', (string)($ep['participant_phone'] ?? ''));
+                    $ticketEmail = trim(strtolower((string)($ep['participant_email'] ?? '')));
+                    $phoneMatch = false;
+                    if ($provPhone !== '' && $savedPhone !== '') {
+                        $phoneMatch = ($provPhone === $savedPhone)
+                            || (strlen($provPhone) >= 9 && strlen($savedPhone) >= 9
+                                && substr($provPhone, -9) === substr($savedPhone, -9));
+                    }
+                    $emailMatch = ($provEmail !== '' && $ticketEmail !== '' && $provEmail === $ticketEmail);
+                    if (!$phoneMatch && !$emailMatch) {
+                        jsonError('Verifikasi gagal: nomor WhatsApp atau email tidak cocok dengan data pendaftaran.', 403);
+                    }
+                }
             }
 
             if (empty($_FILES['proof']) || $_FILES['proof']['error'] !== UPLOAD_ERR_OK) {
@@ -8334,6 +9228,119 @@ try {
                 'proof_path' => $webPath,
                 'payment_status' => 'menunggu_verifikasi',
                 'message' => 'Bukti pembayaran berhasil diunggah! Menunggu verifikasi panitia.'
+            ]);
+            break;
+
+        case 'admin-event-registrations':
+            if ($method !== 'GET') jsonError('Method not allowed', 405);
+            $admin = getActiveAdmin($pdo);
+            if (!$admin) jsonError('Unauthorized', 401);
+            requireAdminPermission($pdo, $admin, 'kegiatan');
+            $orgId = (int)$admin['organization_id'];
+
+            $eventId = (int)($_GET['event_id'] ?? 0);
+            $payFilter = trim((string)($_GET['status'] ?? 'all'));
+            $methodFilter = trim((string)($_GET['method'] ?? 'all'));
+            $search = trim((string)($_GET['q'] ?? ''));
+
+            // Daftar event untuk filter dropdown
+            $evListStmt = $pdo->prepare('
+                SELECT id, title, type, price, event_date as start_date, status
+                FROM events
+                WHERE organization_id = ? AND deleted_at IS NULL
+                ORDER BY event_date DESC, id DESC
+            ');
+            $evListStmt->execute([$orgId]);
+            $eventsFilterList = $evListStmt->fetchAll();
+
+            // Ringkasan KPI (mengikuti filter event_id jika dipilih)
+            $kpiWhere = ['ep.organization_id = ?', 'e.deleted_at IS NULL'];
+            $kpiParams = [$orgId];
+            if ($eventId > 0) {
+                $kpiWhere[] = 'ep.event_id = ?';
+                $kpiParams[] = $eventId;
+            }
+            $kpiStmt = $pdo->prepare('
+                SELECT
+                    COUNT(*) as total,
+                    SUM(CASE WHEN ep.payment_status = "menunggu_verifikasi" THEN 1 ELSE 0 END) as pending_verify,
+                    SUM(CASE WHEN ep.payment_status = "menunggu" THEN 1 ELSE 0 END) as waiting_payment,
+                    SUM(CASE WHEN ep.payment_status = "lunas" THEN 1 ELSE 0 END) as paid,
+                    SUM(CASE WHEN ep.payment_status = "gratis" THEN 1 ELSE 0 END) as free,
+                    SUM(CASE WHEN ep.payment_status IN ("ditolak", "dibatalkan") THEN 1 ELSE 0 END) as rejected,
+                    COALESCE(SUM(CASE WHEN ep.payment_status = "lunas" THEN ep.amount ELSE 0 END), 0) as total_income,
+                    COALESCE(SUM(CASE WHEN ep.payment_status IN ("menunggu", "menunggu_verifikasi") THEN ep.amount ELSE 0 END), 0) as pending_amount
+                FROM event_participants ep
+                JOIN events e ON e.id = ep.event_id
+                WHERE ' . implode(' AND ', $kpiWhere)
+            );
+            $kpiStmt->execute($kpiParams);
+            $kpi = $kpiStmt->fetch() ?: [];
+
+            $where = ['ep.organization_id = ?', 'e.deleted_at IS NULL'];
+            $params = [$orgId];
+            if ($eventId > 0) {
+                $where[] = 'ep.event_id = ?';
+                $params[] = $eventId;
+            }
+            if ($payFilter !== '' && $payFilter !== 'all') {
+                if ($payFilter === 'rejected') {
+                    $where[] = 'ep.payment_status IN ("ditolak", "dibatalkan")';
+                } else {
+                    $where[] = 'ep.payment_status = ?';
+                    $params[] = $payFilter;
+                }
+            }
+            if ($methodFilter !== '' && $methodFilter !== 'all') {
+                $where[] = 'ep.payment_method = ?';
+                $params[] = $methodFilter;
+            }
+            if ($search !== '') {
+                $like = '%' . $search . '%';
+                $where[] = '(ep.registration_code LIKE ? OR COALESCE(p.full_name, ep.external_name) LIKE ? OR COALESCE(p.nim, ep.external_nim) LIKE ? OR COALESCE(p.email, ep.external_email) LIKE ? OR e.title LIKE ?)';
+                array_push($params, $like, $like, $like, $like, $like);
+            }
+
+            $regStmt = $pdo->prepare('
+                SELECT ep.*,
+                       e.title as event_title, e.type as event_type, e.event_date as event_date, e.price as event_price,
+                       COALESCE(p.full_name, ep.external_name) as participant_name,
+                       COALESCE(p.email, ep.external_email) as participant_email,
+                       COALESCE(p.phone, ep.external_phone) as participant_phone,
+                       COALESCE(p.nim, ep.external_nim) as participant_nim,
+                       COALESCE(p.prodi_name, p.faculty_name, ep.external_prodi) as participant_prodi
+                FROM event_participants ep
+                JOIN events e ON e.id = ep.event_id
+                LEFT JOIN members m ON m.id = ep.member_id
+                LEFT JOIN persons p ON p.id = m.person_id
+                WHERE ' . implode(' AND ', $where) . '
+                ORDER BY
+                    CASE ep.payment_status
+                        WHEN "menunggu_verifikasi" THEN 1
+                        WHEN "menunggu" THEN 2
+                        WHEN "lunas" THEN 3
+                        WHEN "gratis" THEN 4
+                        ELSE 5
+                    END ASC,
+                    ep.registered_at DESC
+            ');
+            $regStmt->execute($params);
+            $registrations = $regStmt->fetchAll();
+
+            jsonResponse([
+                'success' => true,
+                'summary' => [
+                    'total' => (int)($kpi['total'] ?? 0),
+                    'pending_verify' => (int)($kpi['pending_verify'] ?? 0),
+                    'waiting_payment' => (int)($kpi['waiting_payment'] ?? 0),
+                    'paid' => (int)($kpi['paid'] ?? 0),
+                    'free' => (int)($kpi['free'] ?? 0),
+                    'rejected' => (int)($kpi['rejected'] ?? 0),
+                    'total_income' => (float)($kpi['total_income'] ?? 0),
+                    'pending_amount' => (float)($kpi['pending_amount'] ?? 0),
+                ],
+                'events' => $eventsFilterList,
+                'registrations' => $registrations
             ]);
             break;
 

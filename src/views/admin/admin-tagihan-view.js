@@ -4,7 +4,7 @@
  * Fitur: Manajemen Tagihan, Tagihan Kas Otomatis Berkala (1-12 bln / 1-4 mgg),
  * Catatan Denda/Sanksi, Verifikasi Bukti Struk, & Kwitansi 20 Digit.
  */
-import { escapeHtml, resolvePhotoUrl, formatRibuan, parseRibuan } from '../../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl, formatRibuan, parseRibuan } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
 import { renderErrorState } from '../../components/empty-state.js';
 import { showConfirmModal } from '../../components/confirm-modal.js';
@@ -728,7 +728,7 @@ function filterAndRenderBills(query = '') {
       const mName = btn.dataset.memberName;
       const amount = btn.dataset.amount;
       const proof = btn.dataset.proof;
-      const proofResolved = proof ? resolvePhotoUrl(proof) : '';
+      const proofResolved = proof ? secureFileUrl(proof) : '';
 
       document.getElementById('verify-payment-id').value = pId;
       document.getElementById('verify-proof-meta').innerHTML = `

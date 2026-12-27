@@ -8,9 +8,12 @@ export function renderEventCard({ event, mode = 'carousel' }) {
   if (!event) return '';
 
   const isPaid = typeof event.price === 'number' && event.price > 0;
-  const rawPriceText = isPaid
-    ? (event.priceFormatted || ('Rp\u00a0' + Number(event.price).toLocaleString('id-ID')))
-    : 'Gratis';
+  const isInternal = event.category_type === 'internal';
+  const rawPriceText = isInternal
+    ? 'Internal'
+    : isPaid
+      ? (event.priceFormatted || ('Rp\u00a0' + Number(event.price).toLocaleString('id-ID')))
+      : 'Gratis';
   // Pastikan spasi tidak menyebabkan kata terpisah ke baris baru
   const priceText = rawPriceText.replace(/\s+/g, '\u00a0');
 
@@ -19,6 +22,11 @@ export function renderEventCard({ event, mode = 'carousel' }) {
     statusInfo = {
       label: 'Selesai',
       class: 'bg-slate-100 text-slate-600 border border-slate-200'
+    };
+  } else if (isInternal) {
+    statusInfo = {
+      label: 'Internal',
+      class: 'bg-rose-50 text-rose-700 border border-rose-200'
     };
   } else if (isPaid) {
     statusInfo = {
@@ -67,11 +75,11 @@ export function renderEventCard({ event, mode = 'carousel' }) {
 
   if (mode === 'carousel') {
     return `
-      <a href="${detailUrl}"
+      <a href="${detailUrl}" data-event-card data-id="${escapeHtml(event.id)}"
          class="shrink-0 w-[260px] lg:w-full bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col group snap-start active:scale-[.98]"
          aria-label="${escapeHtml(event.title)}">
         <!-- Area Poster / Banner Foto (Tanpa Gradien) -->
-        <div class="h-32 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]">
+        <div class="h-32 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]" data-shared-cover="event-cover-${escapeHtml(event.id)}">
           ${hasPoster ? `
             <img src="${escapeHtml(event.poster)}" alt="${escapeHtml(event.title)}" class="absolute inset-0 w-full h-full object-cover">
           ` : `
@@ -94,7 +102,7 @@ export function renderEventCard({ event, mode = 'carousel' }) {
               <span class="truncate">${escapeHtml(dateText)}</span>
               ${event.time ? `<span class="text-slate-500 shrink-0">• ${escapeHtml(event.time)}</span>` : ''}
             </div>
-            <h3 class="font-bold text-slate-900 text-[16px] leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+            <h3 class="font-bold text-slate-900 text-[16px] leading-snug line-clamp-2 group-hover:text-primary transition-colors" data-shared-title="event-title-${escapeHtml(event.id)}">
               ${escapeHtml(event.title)}
             </h3>
           </div>
@@ -109,10 +117,10 @@ export function renderEventCard({ event, mode = 'carousel' }) {
 
   // Mode List card
   return `
-    <a href="${detailUrl}"
+    <a href="${detailUrl}" data-event-card data-id="${escapeHtml(event.id)}"
        class="w-full bg-white rounded-[20px] border border-[#E6E9F2] shadow-xs hover:border-slate-300 transition-all overflow-hidden flex flex-col mb-3.5 lg:mb-0 group active:scale-[.98]"
        aria-label="${escapeHtml(event.title)}">
-      <div class="h-36 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]">
+      <div class="h-36 bg-slate-100 relative p-3 flex items-start justify-between overflow-hidden border-b border-[#E6E9F2]" data-shared-cover="event-cover-${escapeHtml(event.id)}">
         ${hasPoster ? `
           <img src="${escapeHtml(event.poster)}" alt="${escapeHtml(event.title)}" class="absolute inset-0 w-full h-full object-cover">
         ` : `
@@ -133,7 +141,7 @@ export function renderEventCard({ event, mode = 'carousel' }) {
           <span>${escapeHtml(dateText)}</span>
           ${event.time ? `<span>• ${escapeHtml(event.time)}</span>` : ''}
         </div>
-        <h3 class="font-bold text-slate-900 text-[18px] leading-snug group-hover:text-primary transition-colors">
+        <h3 class="font-bold text-slate-900 text-[18px] leading-snug group-hover:text-primary transition-colors" data-shared-title="event-title-${escapeHtml(event.id)}">
           ${escapeHtml(event.title)}
         </h3>
         ${event.summary ? `<p class="text-[14px] text-slate-600 line-clamp-2 leading-relaxed mt-0.5">${escapeHtml(event.summary)}</p>` : ''}

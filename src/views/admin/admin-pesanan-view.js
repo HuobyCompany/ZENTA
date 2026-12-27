@@ -2,10 +2,10 @@
  * Ormawa 2.0 - Admin Pesanan Masuk (Toko / Kewirausahaan)
  * Halaman terpisah dari Katalog Produk agar alur pengelolaan pesanan lebih fokus & rapi.
  */
-import { escapeHtml, resolvePhotoUrl } from '../../core/utils.js';
+import { escapeHtml, resolvePhotoUrl, secureFileUrl, waPhoneNumber } from '../../core/utils.js';
 import { showToast } from '../../components/toast.js';
 import { renderErrorState } from '../../components/empty-state.js';
-import { showConfirmModal } from '../../components/confirm-modal.js';
+import { showConfirmModal, showPromptModal } from '../../components/confirm-modal.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { attachAdminDrawerListeners } from '../../components/admin-shell.js';
 import { refreshIcons } from '../../core/icons.js';
@@ -182,7 +182,7 @@ function renderOrderCards() {
 
   return filterBarHtml + `<div class="flex flex-col lg:grid lg:grid-cols-2 gap-3 lg:gap-4">` + orders.map(ord => {
     const stMeta = statusMetaMap[ord.status] || { label: String(ord.status || '-').toUpperCase(), cls: 'bg-slate-100 text-slate-700' };
-    const waNum = (ord.buyer_phone || '').replace(/^0/, '62').replace(/[^0-9]/g, '');
+    const waNum = waPhoneNumber(ord.buyer_phone);
     const waLink = waNum ? `https://wa.me/${waNum}?text=${encodeURIComponent(`Halo ${ord.buyer_name}, mengenai pesanan #${ord.order_code || ord.id} di Ormawa Store:`)}` : '#';
     const hasProof = ord.proof_path && ord.proof_path !== 'GATEWAY_VERIFIED';
 
@@ -260,7 +260,7 @@ function renderOrderCards() {
             ` : ''}
 
             ${hasProof ? `
-              <a href="${escapeHtml(resolvePhotoUrl(ord.proof_path))}" target="_blank" rel="noopener noreferrer"
+              <a href="${escapeHtml(secureFileUrl(ord.proof_path))}" target="_blank" rel="noopener noreferrer"
                 class="h-8 px-3 rounded-lg bg-primary/10 text-primary font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-primary/20 transition">
                 <i data-lucide="image" class="w-3.5 h-3.5 shrink-0"></i>
                 <span>Lihat Bukti Transfer</span>
@@ -425,11 +425,19 @@ export function attachAdminPesananListeners() {
           confirmText: 'Ya, Konfirmasi Lunas'
         }))) return;
       } else {
-        reason = window.prompt('Masukkan alasan penolakan bukti pembayaran (misal: Bukti buram / nominal tidak sesuai):') || '';
-        if (!reason.trim()) {
-          showToast('Alasan penolakan wajib diisi', 'warning');
-          return;
-        }
+        const inputReason = await showPromptModal({
+          title: 'Tolak Bukti Pembayaran',
+          message: 'Masukkan alasan penolakan agar pembeli dapat memperbaiki dan mengunggah ulang bukti transfer.',
+          inputLabel: 'Alasan Penolakan',
+          inputPlaceholder: 'Misal: Bukti buram / nominal tidak sesuai',
+          required: true,
+          requiredMessage: 'Alasan penolakan wajib diisi',
+          confirmText: 'Tolak Pembayaran',
+          cancelText: 'Batal',
+          variant: 'danger'
+        });
+        if (inputReason === null) return;
+        reason = inputReason;
       }
 
       verifyBtn.disabled = true;
@@ -461,14 +469,31 @@ export function attachAdminPesananListeners() {
       let cancelReason = '';
 
       if (status === 'dibatalkan') {
-        if (!(await showConfirmModal({
+        const inputCancel = await showPromptModal({
           title: 'Batalkan Pesanan',
           message: 'Yakin ingin membatalkan pesanan ini? Stok produk akan dikembalikan otomatis.',
-          confirmText: 'Ya, Batalkan'
-        }))) return;
-        cancelReason = (window.prompt('Alasan pembatalan (opsional):') || '').trim();
+          inputLabel: 'Alasan Pembatalan (Opsional)',
+          inputPlaceholder: 'Tulis alasan pembatalan jika ada...',
+          required: false,
+          confirmText: 'Ya, Batalkan',
+          cancelText: 'Batal',
+          variant: 'danger'
+        });
+        if (inputCancel === null) return;
+        cancelReason = inputCancel;
       } else if (status === 'dikirim') {
-        shippingNote = (window.prompt('Catatan pengiriman / lokasi ambil (opsional, mis: Ambil di Sekretariat BEM / Resi JNE ...):') || '').trim();
+        const inputNote = await showPromptModal({
+          title: 'Kirim / Siapkan Pesanan',
+          message: 'Tambahkan catatan pengiriman atau lokasi pengambilan untuk pembeli.',
+          inputLabel: 'Catatan Pengiriman (Opsional)',
+          inputPlaceholder: 'Misal: Ambil di Sekretariat BEM / Resi JNE ...',
+          required: false,
+          confirmText: 'Simpan & Kirim',
+          cancelText: 'Batal',
+          variant: 'primary'
+        });
+        if (inputNote === null) return;
+        shippingNote = inputNote;
       }
 
       statusBtn.disabled = true;

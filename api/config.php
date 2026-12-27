@@ -45,7 +45,7 @@ if (php_sapi_name() !== 'cli') {
     if (!$isLocalhost && $isHttps) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
-    header("Content-Security-Policy: default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com data: blob:;");
+    header("Content-Security-Policy: default-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://app.midtrans.com https://app.sandbox.midtrans.com https://api.midtrans.com https://api.sandbox.midtrans.com data: blob:;");
 
     // Dynamic & Safe CORS Configuration
     $httpOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';

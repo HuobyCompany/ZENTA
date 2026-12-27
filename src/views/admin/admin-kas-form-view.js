@@ -7,6 +7,7 @@ import { showToast } from '../../components/toast.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { router } from '../../core/router.js';
 import { renderCustomDropdown, initCustomDropdowns } from '../../core/dropdown.js';
+import { getAcademicLabels } from '../../core/education-presets.js';
 
 let _initialTxType = 'pemasukan';
 
@@ -65,7 +66,7 @@ export function renderAdminKasFormView(org, { type = 'pemasukan' } = {}) {
                   { value: 'Konsumsi', label: 'Konsumsi Rapat / Acara', icon: 'bi-cup-hot' },
                   { value: 'Sponsor', label: 'Sponsorship & Donatur', icon: 'bi-gem' },
                   { value: 'Danus/Toko', label: 'Penjualan Merchandise & Usaha', icon: 'bi-shop' },
-                  { value: 'Dana Kampus', label: 'Dana Kemahasiswaan / DIPA', icon: 'bi-bank' },
+                  { value: 'Dana Kampus', label: getAcademicLabels(org).isSchool ? 'Dana Sekolah / Kesiswaan' : 'Dana Kemahasiswaan / DIPA', icon: 'bi-bank' },
                   { value: 'Perlengkapan', label: 'Perlengkapan & Logistik', icon: 'bi-box-seam' },
                   { value: 'Lainnya', label: 'Lain-lain', icon: 'bi-three-dots' }
                 ]

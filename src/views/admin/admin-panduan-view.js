@@ -7,6 +7,7 @@
 import { escapeHtml } from '../../core/utils.js';
 import { adminAuth } from '../../core/admin-auth-store.js';
 import { refreshIcons } from '../../core/icons.js';
+import { getAcademicLabels } from '../../core/education-presets.js';
 
 let _activeCategory = 'all';
 
@@ -21,6 +22,9 @@ const GUIDE_CATEGORIES = [
 
 function buildGuideItems(org) {
   const shortName = org?.meta?.shortName || 'Organisasi';
+  const acad = getAcademicLabels(org);
+  const memberTypeLower = acad.member_type_label.toLowerCase();
+  const instLower = acad.institution_label.toLowerCase();
 
   return [
     {
@@ -30,7 +34,7 @@ function buildGuideItems(org) {
       badgeColor: 'bg-sky-50 text-sky-700 border-sky-200',
       icon: 'globe',
       title: 'Beranda Publik, Profil & Struktur Organisasi',
-      summary: `Wajah digital resmi ${shortName} yang dapat diakses mahasiswa, dosen, dan masyarakat umum tanpa login.`,
+      summary: `Wajah digital resmi ${shortName} yang dapat diakses ${memberTypeLower}, ${acad.isSchool ? 'guru/pembina' : 'dosen'}, dan masyarakat umum tanpa login.`,
       steps: [
         'Pastikan identitas organisasi, logo, banner sampul, visi-misi, dan media sosial sudah dilengkapi di menu Pengaturan Organisasi.',
         'Perbarui daftar pengurus dan divisi per periode pada menu Struktur Pengurus agar tampil otomatis di halaman Struktur & Beranda.',
@@ -53,10 +57,10 @@ function buildGuideItems(org) {
       title: 'Portal Anggota, KTA Digital & Presensi (QR, Face ID & NFC)',
       summary: 'Ruang khusus anggota untuk mengakses KTA 3D, presensi kegiatan, tagihan kas pribadi, dan rekam jejak kepanitiaan.',
       steps: [
-        'Anggota masuk melalui Portal Masuk (#/masuk) menggunakan Nomor Anggota / NIM / No. HP dan PIN 6 digit.',
+        `Anggota masuk melalui Portal Masuk (#/masuk) menggunakan Nomor Anggota / ${acad.student_id_label} / No. HP dan PIN 6 digit.`,
         'Buka Kartu Anggota (#/anggota/kartu) untuk melihat KTA digital interaktif (ketuk kartu untuk membalik ke sisi QR Code).',
         'Aktifkan pengenalan wajah (Face ID) di menu Presensi & Kehadiran (#/anggota/absen) atau Pengaturan Akun (#/anggota/pengaturan) agar dapat melakukan presensi mandiri maupun scan oleh panitia.',
-        'Jika ada perubahan nama, NIM, fakultas, prodi, atau nomor HP, ajukan pembaruan di Data Diri (#/anggota/data-diri) agar diverifikasi admin.'
+        `Jika ada perubahan nama, ${acad.student_id_label}, ${acad.faculty_label.toLowerCase()}, ${acad.major_label.toLowerCase()}, atau nomor HP, ajukan pembaruan di Data Diri (#/anggota/data-diri) agar diverifikasi admin.`
       ],
       tips: 'Saat mendaftarkan wajah (Face ID), pastikan pencahayaan cukup dan tidak memakai masker/kacamata gelap agar akurasi pengenalan wajah optimal.',
       links: [
@@ -139,7 +143,7 @@ function buildGuideItems(org) {
       steps: [
         'Kelola data induk anggota (tambah manual, edit jabatan/divisi, atau ekspor CSV) di menu Data Anggota (#/admin/anggota).',
         'Buka tab Verifikasi Data di halaman Data Anggota untuk meninjau (Setujui/Tolak) perubahan profil yang diajukan anggota.',
-        'Susun pertanyaan formulir pendaftaran mahasiswa baru di Form Pendaftaran (#/admin/form-pendaftaran) dan aktifkan sakelar Dibuka saat periode rekrutmen berlangsung.',
+        `Susun pertanyaan formulir pendaftaran ${memberTypeLower} baru di Form Pendaftaran (#/admin/form-pendaftaran) dan aktifkan sakelar Dibuka saat periode rekrutmen berlangsung.`,
         'Periksa respons pendaftar di tab Respons untuk menyetujui calon anggota menjadi anggota resmi.'
       ],
       tips: 'Pastikan status formulir di Form Builder ditutup kembali setelah masa open recruitment berakhir agar tidak menerima pendaftaran di luar jadwal.',
@@ -173,7 +177,7 @@ function buildGuideItems(org) {
       category: 'media',
       badge: 'Kewirausahaan',
       badgeColor: 'bg-orange-50 text-orange-700 border-orange-200',
-      icon: 'shopping-bag',
+      icon: 'shopping-cart',
       title: 'Toko Merchandise, Katalog Produk & Pesanan Masuk',
       summary: 'Etalase penjualan atribut/merchandise organisasi lengkap dengan keranjang, checkout, pelacakan pesanan, dan pembukuan otomatis.',
       steps: [
@@ -197,7 +201,7 @@ function buildGuideItems(org) {
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
       icon: 'megaphone',
       title: 'Pengumuman, Artikel Berita & Galeri Dokumentasi',
-      summary: 'Kanal publikasi informasi resmi, warta kampus, dan arsip foto kegiatan organisasi.',
+      summary: `Kanal publikasi informasi resmi, warta ${instLower}, dan arsip foto kegiatan organisasi.`,
       steps: [
         'Gunakan Pengumuman (#/admin/pengumuman) untuk menyiarkan informasi penting yang langsung muncul pada lonceng notifikasi.',
         'Tulis berita, opini, atau liputan program kerja di Artikel & Berita (#/admin/artikel) dengan status Draft atau Published.',
@@ -219,7 +223,7 @@ function buildGuideItems(org) {
       title: 'Pengaturan Organisasi, Tema & Hak Akses Admin (RBAC)',
       summary: 'Konfigurasi identitas organisasi, kustomisasi warna merek, aktivasi modul, dan pembagian peran admin.',
       steps: [
-        'Atur nama organisasi, singkatan, kampus, logo, banner 16:9, kamus istilah, dan fitur publik yang aktif di Profil Organisasi (#/admin/organisasi).',
+        `Atur nama organisasi, singkatan, ${instLower}, logo, banner 16:9, kamus istilah, dan fitur publik yang aktif di Profil Organisasi (#/admin/organisasi).`,
         'Sesuaikan palet warna Primer, Aksen, Header, Footer, dan efek tombol dengan pratinjau langsung di Tema & Tampilan (#/admin/tema).',
         'Tambahkan akun pengurus di Kelola Admin & Hak Akses (#/admin/users) dan centang hanya fitur yang sesuai dengan tugas masing-masing divisi.'
       ],
