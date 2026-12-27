@@ -1,6 +1,33 @@
 /* Ormawa 2.0 - Page Specific Styles */
 
 /* ==========================================================================
+   Fallback Grid Layout untuk Event List (PC view, tanpa Tailwind JIT)
+   ========================================================================== */
+@media (min-width: 1024px) {
+  #events-list-container {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+  }
+  #events-list-container a[data-event-card] {
+    min-height: 320px;
+    min-width: 320px;
+    width: 100%;
+    border-width: 1.5px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+  #events-list-container a[data-event-card]:hover {
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    border-color: #CBD5E1;
+  }
+}
+@media (min-width: 1280px) {
+  #events-list-container {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ==========================================================================
    Hero Section (Kartu bersudut membulat, latar warna utama, teks putih)
    ========================================================================== */
 .hero-card {

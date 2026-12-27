@@ -928,6 +928,13 @@ html[data-btn-effect="magnetic"] .ormawa-fx-animating {
     transform: translateY(0) scale(1);
   }
 }
+/* Fallback: jika animasi tidak berjalan (bug browser/GPU),
+   pastikan elemen tetap terlihat setelah 1.5 detik */
+@media (min-width: 1024px) {
+  .ormawa-stagger-item {
+    animation: ormawa-stagger-in 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) both;
+  }
+}
 
 /* Custom Dropdown Popover Entrance */
 .ormawa-dropdown-in {

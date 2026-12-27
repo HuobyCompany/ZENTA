@@ -178,7 +178,8 @@ export function renderEventsView(org) {
         </div>
 
         <!-- Daftar Kartu Kegiatan -->
-        <div id="events-list-container" class="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-4">
+        <div id="events-list-container" class="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-4"
+             style="display: flex; flex-direction: column; gap: 0.875rem;">
           ${renderEventsList(events, 'all')}
         </div>
       </section>
@@ -1259,6 +1260,14 @@ export function attachEventsListeners(org) {
         container.innerHTML = renderEventsList(events, filter);
         applyStagger(container, '[data-event-card]', { delayStep: 40 });
         bindEventCardSharedClicks(container);
+        // Fallback timeout: pastikan kartu terlihat jika animasi stagger gagal
+        setTimeout(() => {
+          container.querySelectorAll('.ormawa-stagger-item').forEach(el => {
+            el.classList.remove('ormawa-stagger-item');
+            el.style.opacity = '1';
+            el.style.transform = 'none';
+          });
+        }, 2000);
         document.getElementById('btn-reset-event-filter')?.addEventListener('click', () => {
           document.querySelector('.event-filter-tab[data-filter="all"]')?.click();
         });
@@ -1270,6 +1279,16 @@ export function attachEventsListeners(org) {
   if (eventsContainer) {
     applyStagger(eventsContainer, '[data-event-card]', { delayStep: 40 });
     bindEventCardSharedClicks(eventsContainer);
+    // Fallback: pastikan kartu event terlihat di semua viewport.
+    // Jika animasi stagger tidak selesai (bug browser/GPU di desktop),
+    // opacity tetap 0. Timeout ini menghapus class setelah animasi seharusnya selesai.
+    setTimeout(() => {
+      eventsContainer.querySelectorAll('.ormawa-stagger-item').forEach(el => {
+        el.classList.remove('ormawa-stagger-item');
+        el.style.opacity = '1';
+        el.style.transform = 'none';
+      });
+    }, 2000);
   }
   bindEventCardSharedClicks(document);
 }
